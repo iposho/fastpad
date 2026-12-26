@@ -200,10 +200,6 @@ private struct TabItemView: View {
             RoundedRectangle(cornerRadius: 6)
                 .fill(isActive ? Color(nsColor: .textBackgroundColor) : (isHovered ? Color.primary.opacity(0.05) : .clear))
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: 6)
-                .stroke(isActive ? Color.primary.opacity(0.1) : .clear, lineWidth: 1)
-        )
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .onTapGesture { onSelect() }

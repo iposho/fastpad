@@ -9,11 +9,23 @@ final class LineNumberRulerView: NSRulerView {
         self.textView = textView
         super.init(scrollView: scrollView, orientation: .verticalRuler)
         self.clientView = textView
-        self.ruleThickness = 44
+        self.ruleThickness = 28
     }
 
     required init(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    private func updateThicknessIfNeeded(for textView: FastPadTextView) {
+        let digits = max(1, String(textView.totalLineCount).count)
+        let desired = max(28, CGFloat(digits) * 8 + 18)
+        if abs(ruleThickness - desired) > 0.5 {
+            ruleThickness = desired
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        drawHashMarksAndLabels(in: dirtyRect)
     }
 
     override func drawHashMarksAndLabels(in rect: NSRect) {
@@ -25,18 +37,13 @@ final class LineNumberRulerView: NSRulerView {
 
         NSColor.textBackgroundColor.setFill()
         NSBezierPath(rect: bounds).fill()
-        NSColor.separatorColor.setStroke()
-        let separator = NSBezierPath()
-        separator.move(to: NSPoint(x: bounds.maxX - 0.5, y: bounds.minY))
-        separator.line(to: NSPoint(x: bounds.maxX - 0.5, y: bounds.maxY))
-        separator.lineWidth = 1
-        separator.stroke()
 
         let ns = storage.mutableString as NSString
         textView.rebuildLineIndexIfNeeded()
+        updateThicknessIfNeeded(for: textView)
         let visibleRect = textView.visibleRect
+        let inset = textView.textContainerOrigin
         let glyphRange = layoutManager.glyphRange(forBoundingRect: visibleRect, in: container)
-        guard glyphRange.length > 0 else { return }
 
         let font = NSFont.monospacedDigitSystemFont(
             ofSize: max(9, (textView.font?.pointSize ?? 12) * 0.85),
@@ -54,8 +61,28 @@ final class LineNumberRulerView: NSRulerView {
             .foregroundColor: NSColor.labelColor,
             .paragraphStyle: paragraph,
         ]
+
+        guard glyphRange.length > 0 else {
+            let extra = layoutManager.extraLineFragmentRect
+            if extra.height > 0 {
+                let point = self.convert(NSPoint(x: 0, y: extra.origin.y + inset.y), from: textView)
+                let band = NSRect(x: 0, y: point.y, width: self.bounds.width, height: extra.height)
+                NSColor.selectedTextBackgroundColor.withAlphaComponent(0.10).setFill()
+                NSBezierPath(rect: band.intersection(self.bounds)).fill()
+
+                let label = "1" as NSString
+                let size = label.size(withAttributes: currentAttrs)
+                let drawRect = NSRect(
+                    x: 2,
+                    y: point.y + (extra.height - size.height) / 2,
+                    width: self.ruleThickness - 6,
+                    height: size.height
+                )
+                label.draw(in: drawRect, withAttributes: currentAttrs)
+            }
+            return
+        }
         let currentLine = textView.lineIndex(for: textView.selectedRange().location)
-        let inset = textView.textContainerOrigin
 
         layoutManager.enumerateLineFragments(forGlyphRange: glyphRange) { fragmentRect, _, _, range, _ in
             let charIndex = layoutManager.characterIndexForGlyph(at: range.location)
@@ -63,18 +90,23 @@ final class LineNumberRulerView: NSRulerView {
                 || (charIndex > 0 && charIndex <= ns.length && ns.character(at: charIndex - 1) == 0x0A)
             guard isLineStart else { return }
             let lineIndex = textView.lineIndex(for: charIndex)
-            let number = lineIndex + 1
-            let label = "\(number)" as NSString
-            let attrs = lineIndex == currentLine ? currentAttrs : normalAttrs
-            let size = label.size(withAttributes: attrs)
             let point = self.convert(
                 NSPoint(x: 0, y: fragmentRect.origin.y + inset.y),
                 from: textView
             )
+            if lineIndex == currentLine {
+                let band = NSRect(x: 0, y: point.y, width: self.bounds.width, height: fragmentRect.height)
+                NSColor.selectedTextBackgroundColor.withAlphaComponent(0.10).setFill()
+                NSBezierPath(rect: band.intersection(self.bounds)).fill()
+            }
+            let number = lineIndex + 1
+            let label = "\(number)" as NSString
+            let attrs = lineIndex == currentLine ? currentAttrs : normalAttrs
+            let size = label.size(withAttributes: attrs)
             let drawRect = NSRect(
                 x: 2,
                 y: point.y + (fragmentRect.height - size.height) / 2,
-                width: self.ruleThickness - 8,
+                width: self.ruleThickness - 6,
                 height: size.height
             )
             label.draw(in: drawRect, withAttributes: attrs)
@@ -773,6 +805,7 @@ struct EditorView: NSViewRepresentable {
         scrollView.borderType = .noBorder
         scrollView.drawsBackground = true
         scrollView.backgroundColor = .textBackgroundColor
+        scrollView.automaticallyAdjustsContentInsets = false
 
         let ruler = LineNumberRulerView(scrollView: scrollView, textView: textView)
         textView.lineNumberRuler = ruler
