@@ -58,53 +58,32 @@ struct ContentView: View {
 
     @ViewBuilder
     private var toolbarActionButtons: some View {
-        Button {
+        // SF Symbols сидят в кадре на разной высоте, поэтому часть значков подвинута до общей нижней линии.
+        toolbarButton("folder", help: "Open File (⌘O)", nudge: 1) {
             session.openFilePanel()
-        } label: {
-            Image(systemName: "folder")
-                .font(.system(size: 13))
-                .foregroundColor(.secondary)
-                .frame(width: 26, height: 24)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .help("Open File (⌘O)")
-
-        Button {
+        toolbarButton("square.and.arrow.down", help: "Save (⌘S)", nudge: -1) {
             session.saveActiveTab()
-        } label: {
-            Image(systemName: "square.and.arrow.down")
-                .font(.system(size: 13))
-                .foregroundColor(.secondary)
-                .frame(width: 26, height: 24)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .help("Save (⌘S)")
-
-        Button {
+        toolbarButton(session.theme.iconName, help: "Theme: \(session.theme.displayName)") {
             session.cycleTheme()
-        } label: {
-            Image(systemName: session.theme.iconName)
-                .font(.system(size: 13))
-                .foregroundColor(.secondary)
-                .frame(width: 26, height: 24)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .help("Theme: \(session.theme.displayName)")
-
-        Button {
+        toolbarButton("gearshape", help: "Settings (⌘,)") {
             SettingsWindowController.shared.show()
-        } label: {
-            Image(systemName: "gearshape")
+        }
+    }
+
+    private func toolbarButton(_ symbol: String, help: String, nudge: CGFloat = 0, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
                 .font(.system(size: 13))
                 .foregroundColor(.secondary)
+                .offset(y: nudge)
                 .frame(width: 26, height: 24)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Settings (⌘,)")
+        .help(help)
     }
 
     @ViewBuilder

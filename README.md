@@ -1,26 +1,54 @@
 <p align="center">
-  <img src="Resources/AppIcon.png" alt="FastPad icon" width="128" height="128" />
+  <img src="Resources/hero.png" alt="FastPad — a tiny native text editor for macOS" width="800" />
 </p>
 
 # FastPad
 
 A minimal native macOS text editor built with Swift, SwiftUI, and AppKit (TextKit 1). Zero external dependencies.
 
+The point of it: type something, quit or reboot without saving, and find it all there next time — as in Sublime Text.
+
 ## Features
 
-- **Hot Exit** — automatically saves all open tabs, unsaved drafts, cursor positions, and preferences to `~/Library/Application Support/com.local.FastPad/Session/` with debounced atomic writes and synchronous flush on quit. Quitting never asks "Save changes?"; closing a tab with unsaved text does. Survives a damaged manifest (falls back to the previous one and recovers orphaned drafts).
-- **Auto Save** — optional writing of changes to the files themselves: off (default), on tab or app switch, or one second after typing. Files changed by other programs are never overwritten silently.
-- **Tabs** — create (`⌘T`), close (`⌘W`), and double-click to rename untitled tabs.
-- **Drag & Drop** — drop files from Finder directly onto the window (including over existing text) to open them in tabs.
-- **Syntax Highlighting** — lightweight regex-based highlighting for JSON, YAML, Log, and Markdown using `NSLayoutManager` temporary attributes (preserves the undo stack).
-- **JSON & YAML Validation** — live status bar indicator with line numbers for syntax errors; Pretty Print (`⇧⌘J`) and Minify (`⌥⌘J`) for JSON.
-- **Markdown & CSV Preview** — Editor, Split, and Preview/Table modes with RFC-4180 CSV parsing and native Markdown rendering.
-- **File Path Copy** — click the file path in the contextual bar to copy it to the clipboard.
-- **Encodings** — UTF-8 (with or without BOM), UTF-16, Windows-1251, KOI8-R, CP866, Windows-1252; files are saved back in their own encoding.
-- **Debug Log** — `~/Library/Logs/FastPad/`, rotated (3 × 512 KB). No document text, file names, paths or tab titles.
-- **Open at Login** — optional, in Settings.
-- **Find Bar** — native macOS incremental search (`⌘F`).
-- **Settings (`⌘,`)** — System / Light / Dark theme, monospaced font family, font size (`10–32 pt`), line height, and indentation (`Spaces` vs `Tabs`, width `2 / 4 / 8`).
+### Nothing gets lost
+- **Hot Exit** — open tabs, unsaved drafts, unsaved edits and cursor positions are restored on the next launch. Quitting never asks "Save changes?".
+- **Continuous saving** — the session is written at most 0.4 s after a change, even while you keep typing.
+- **Closing a tab is different from quitting** — closing a tab with unsaved text asks what to do with it.
+- **Damaged session** — falls back to the previous manifest and recovers orphaned drafts.
+- **External changes** — unmodified tabs follow the file on disk; a file changed elsewhere is never overwritten without asking.
+- **Write errors** are shown in the status bar, and quitting warns if the session could not be written.
+
+### Editing
+- **Tabs** — each keeps its own undo history and scroll position; double-click to rename drafts.
+- **Drag & Drop** — drop files from Finder onto the window to open them.
+- **Encodings** — UTF-8 (with or without BOM), UTF-16, Windows-1251, KOI8-R, CP866, Windows-1252. Files are saved back in their own encoding; a wrong guess can be fixed from the status bar.
+- **Syntax Highlighting** for JSON, YAML, Log and Markdown.
+- **JSON & YAML Validation** with line numbers; **Pretty Print** and **Minify** JSON without reordering keys, undoable.
+- **Markdown & CSV Preview** — Editor, Split and Preview/Table modes.
+- **Find Bar** (`⌘F`) and click-to-copy file path.
+
+## Settings (`⌘,`)
+
+| Setting | Options |
+| --- | --- |
+| Auto save to file | Off (default), on tab or app switch, one second after typing. Drafts survive restarts regardless. |
+| Open at login | Off by default |
+| Theme | System, Light, Dark |
+| Font | Monospaced family, 10–32 pt, line height |
+| Indentation | Spaces or tabs, width 2 / 4 / 8 |
+| Menu bar icon | Keeps FastPad running after the window is closed |
+| Debug | Reveal the log in Finder |
+
+## Where data lives
+
+| What | Path |
+| --- | --- |
+| Session (manifest and draft buffers) | `~/Library/Application Support/com.local.FastPad/Session/` |
+| Debug log | `~/Library/Logs/FastPad/` |
+
+The session holds your texts in plain form. The log does not: it records events, sizes, encodings and error codes, never document text, file names, paths or tab titles. It rotates at 3 × 512 KB.
+
+Set `FASTPAD_SESSION_DIR` to run against a throwaway session (logs go there too).
 
 ## Requirements
 
@@ -33,6 +61,10 @@ A minimal native macOS text editor built with Swift, SwiftUI, and AppKit (TextKi
 scripts/build.sh
 open build/FastPad.app
 ```
+
+To install, quit FastPad and copy `build/FastPad.app` to `/Applications`. The app is signed ad-hoc.
+
+The README hero image is generated by `swift scripts/hero.swift` (on Command Line Tools, add `-sdk` with the SDK above).
 
 Tests (restart, crash, conflict, encoding and formatting scenarios):
 
@@ -61,23 +93,20 @@ Both scripts use the macOS 26.5 SDK when present, because Command Line Tools wit
 
 ```text
 Sources/FastPad/
-├── FastPadApp.swift                 # App entry point, menus, SettingsWindowController
-├── Models/
-│   └── TabModel.swift               # Document formats, themes, font helpers, session manifest
+├── FastPadApp.swift             # App entry, menus, menu bar icon, window lifecycle
+├── Models/TabModel.swift        # Tabs, formats, themes, session manifest
 ├── Services/
-│   ├── SessionManager.swift         # Hot Exit persistence, open/save, preferences
-│   ├── JSONFormatter.swift          # JSON Pretty Print / Minify & JSON/YAML validation
-│   └── SyntaxHighlighter.swift      # NSLayoutManager temporary-attribute highlighter
-└── Views/
-    ├── ContentView.swift            # Main window, toolbar, split view, copyable path bar
-    ├── TabBarView.swift             # Tabs strip with rename & close
-    ├── EditorView.swift             # TextKit 1 NSTextView with drop & smart tab handling
-    ├── MarkdownPreviewView.swift    # Native Markdown block & inline renderer
-    ├── CSVPreviewView.swift         # RFC-4180 parser and table view
-    ├── SettingsView.swift           # Theme, font, size, line height, indentation
-    └── StatusBarView.swift          # Format picker, validation status, cursor, tab mode
+│   ├── SessionManager.swift     # Hot exit, auto save, open/save, conflicts
+│   ├── TextFile.swift           # Encoding detection and writing
+│   ├── Log.swift                # Anonymized rotating log
+│   ├── JSONFormatter.swift      # JSON formatting, JSON/YAML validation
+│   └── SyntaxHighlighter.swift  # Highlights the visible range
+└── Views/                       # Editor, tabs, toolbar, status bar, settings, previews
+Resources/                       # Info.plist, app icon, hero image
+scripts/                         # build.sh, test.sh, hero.swift
+Tests/main.swift                 # Scenario tests (no XCTest needed)
 ```
 
 ## License
 
-MIT
+[PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, modify and share for any noncommercial purpose. Commercial use and commercial distribution are not allowed.
