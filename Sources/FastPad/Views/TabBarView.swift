@@ -198,7 +198,7 @@ private struct TabItemView: View {
         .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 6)
-                .fill(isActive ? Color(nsColor: .textBackgroundColor) : (isHovered ? Color.primary.opacity(0.05) : .clear))
+                .fill(isActive ? Color.primary.opacity(0.12) : (isHovered ? Color.primary.opacity(0.05) : .clear))
         )
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }

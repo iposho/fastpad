@@ -174,6 +174,13 @@ MainActor.assumeIsolated {
             v.insertText(s, replacementRange: v.selectedRange()); v.breakUndoCoalescing(); pump(0.1)
         }
         m.createNewTab(); let first = m.activeTab!; insert("первая")
+        for theme in [AppTheme.light, .dark, .system] {
+            m.theme = theme
+            let view = editor()
+            let expected = theme.appearanceName ?? NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua])
+            check(view.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == expected &&
+                  view.string == "первая", "тема редактора и текст после переключения на \(theme.rawValue)")
+        }
         m.createNewTab(); let second = m.activeTab!; insert("вторая")
         m.activeTabID = first.id
         check(editor().string == "первая", "редактор переключается между вкладками")

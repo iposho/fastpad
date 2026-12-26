@@ -118,6 +118,8 @@ General lets you choose English, Russian or the system language. Restart FastPad
 
 Files controls auto save and closed tabs. By default FastPad keeps 20 closed tabs on disk, including discarded text. Choose 10, 20 or 50. Choose None to clear history and disable ⇧⌘T. Clear History keeps your limit. Open drafts are unaffected.
 
+The theme applies to the entire window, including tabs and toolbar buttons. System follows the macOS appearance.
+
 Appearance controls theme, font and line height. Editor controls indentation, line numbers, word wrap and trimming of trailing whitespace. In YAML, Tab always inserts spaces at the selected width.
 
 Formats controls syntax highlighting (on by default) and how Markdown and CSV open. Choose Editor (default), Split or Preview. Restored tabs keep their last mode.
