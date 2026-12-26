@@ -73,22 +73,19 @@ struct ContentView: View {
 
     @ViewBuilder
     private var toolbarActionButtons: some View {
-        // Значки выровнены по центрам. Папка нарисована мельче остальных, поэтому она чуть крупнее.
-        toolbarButton("folder", help: L10n.tr("Open File (⌘O)", "Открыть файл (⌘O)"), size: 14) {
+        // Значки выровнены по единой оптической высоте (~13 pt) и центру.
+        toolbarButton("folder", help: L10n.tr("Open File (⌘O)", "Открыть файл (⌘O)"), size: 14.5) {
             session.openFilePanel()
         }
-        toolbarButton("square.and.arrow.down", help: L10n.tr("Save (⌘S)", "Сохранить (⌘S)"), nudge: -0.5) {
+        toolbarButton("tray.and.arrow.down", help: L10n.tr("Save (⌘S)", "Сохранить (⌘S)"), size: 11.5) {
             session.saveActiveTab()
         }
-        // Слева действия с файлом, справа настройки приложения.
-        Rectangle()
-            .fill(Color(nsColor: .separatorColor))
-            .frame(width: 1, height: 14)
-            .padding(.horizontal, 4)
-        toolbarButton(session.theme.iconName, help: L10n.tr("Theme: \(session.theme.displayName)", "Тема: \(session.theme.displayName)")) {
+        // Группы разделены воздухом вместо вертикальной черты: слева файл, справа приложение.
+        toolbarButton(session.theme.iconName, help: L10n.tr("Theme: \(session.theme.displayName)", "Тема: \(session.theme.displayName)"), size: 13, nudge: 0.25) {
             session.cycleTheme()
         }
-        toolbarButton("gearshape", help: L10n.tr("Settings (⌘,)", "Настройки (⌘,)")) {
+        .padding(.leading, 10)
+        toolbarButton("gearshape", help: L10n.tr("Settings (⌘,)", "Настройки (⌘,)"), size: 12.5) {
             SettingsWindowController.shared.show()
         }
     }
