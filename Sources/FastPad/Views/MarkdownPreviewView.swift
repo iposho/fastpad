@@ -86,7 +86,7 @@ struct MarkdownPreviewView: View {
         case .task(let checked, let text):
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: checked ? "checkmark.square.fill" : "square")
-                    .accessibilityLabel(checked ? "Completed" : "Pending")
+                    .accessibilityLabel(checked ? L10n.tr("Completed", "Выполнено") : L10n.tr("Pending", "Не выполнено"))
                 inlineText(text).textSelection(.enabled)
             }.font(.system(size: baseFontSize + 1))
 
@@ -366,7 +366,7 @@ private struct MarkdownImage: View {
     @State private var local: NSImage?
 
     private var fallback: some View {
-        Label(alt.isEmpty ? "Image unavailable" : alt, systemImage: "photo")
+        Label(alt.isEmpty ? L10n.tr("Image unavailable", "Картинка недоступна") : alt, systemImage: "photo")
             .foregroundStyle(.secondary)
     }
 
@@ -383,7 +383,11 @@ private struct MarkdownImage: View {
                     }
                 }
             } else {
-                Button("Load image from \(url.host ?? "") · \(alt)") { loadRemote = true }
+                let host = url.host ?? ""
+                Button(alt.isEmpty
+                    ? L10n.tr("Load image from \(host)", "Загрузить картинку с \(host)")
+                    : L10n.tr("Load image from \(host) · \(alt)", "Загрузить картинку с \(host) · \(alt)")
+                ) { loadRemote = true }
             }
         } else if let local {
             Image(nsImage: local).resizable().scaledToFit().accessibilityLabel(alt)
