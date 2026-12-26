@@ -577,6 +577,7 @@ final class SessionManager: ObservableObject {
 
     /// Запоминает закрытую вкладку. Пустые черновики не запоминаем: возвращать нечего.
     private func rememberClosed(_ tab: TabDocument) {
+        tab.syncContentFromEditor?()
         let isBlankDraft = tab.fileURL == nil && tab.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         guard !isBlankDraft else { return }
         recentlyClosed.append(tab.toMetadata())
