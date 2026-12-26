@@ -53,7 +53,7 @@ Sources/FastPad/
     ├── CSVPreviewView.swift     # Table with sort and filter
     ├── SettingsView.swift
     └── HelpView.swift           # Renders help.<lang>.md
-Resources/                       # Info.plist, app icon, hero image
+Resources/                       # Info.plist, app icon, README images
 docs/                            # help.en.md and help.ru.md (bundled into the app), development.md, release.md, TODO.md
 scripts/                         # build.sh, test.sh, sdk.sh, hero.swift
 .github/workflows/ci.yml         # Tests and build on pull requests and push to development/main
