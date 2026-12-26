@@ -321,14 +321,29 @@ MainActor.assumeIsolated {
               && DocumentFormat.log.applyingExtension(to: "a.log") == "a.log"
               && DocumentFormat.markdown.applyingExtension(to: "Untitled") == "Untitled.md"
               && DocumentFormat.markdown.applyingExtension(to: "v1.2") == "v1.2.md", "выбор формата меняет расширение в имени")
+        check(!m.saveAs(t, to: saved.appendingPathComponent("emoji.txt"), selected: .plainText)
+              && t.isDirty && t.content == "emoji 🙂", "отмена смены кодировки сохраняет правки")
+        for ext in ["swift", "jsx", "sql", "bash"] {
+            let url = saved.appendingPathComponent("code." + ext)
+            check(DocumentFormat.resolveSave(url: url, selected: .log).format == DocumentFormat.detect(from: url)
+                  && DocumentFormat.markdown.applyingExtension(to: url.lastPathComponent) == "code.md",
+                  "Сохранить как учитывает ." + ext)
+        }
         type(t, russian)
         m.saveAs(t, to: saved.appendingPathComponent("n.txt"), selected: .markdown)
         check(t.format == .plainText && t.title == "n.txt", "набранное вручную расширение не затирается")
         m.saveAs(t, to: saved.appendingPathComponent("n2"), selected: .markdown)
         check(t.format == .markdown && t.title == "n2.md" && t.fileURL?.lastPathComponent == "n2.md", "без расширения берётся выбранный формат, без удвоения")
         check((try! Data(contentsOf: saved.appendingPathComponent("n2.md"))) == russian.data(using: .windowsCP1251)!, "Сохранить как: кодировка сохраняется")
+        t.viewMode = .preview
+        let other = saved.appendingPathComponent("other.md")
+        try! Data("original".utf8).write(to: other)
+        m.confirmSaveAsReplacement = { _ in false }
+        check(!m.saveAs(t, to: saved.appendingPathComponent("other"), selected: .markdown)
+              && t.title == "n2.md" && (try! Data(contentsOf: other)) == Data("original".utf8),
+              "добавление расширения не перезаписывает файл без согласия")
         m.saveAs(t, to: saved.appendingPathComponent("l.log"), selected: .log)
-        check(t.format == .log && t.title == "l.log", "после сохранения формат вкладки по расширению")
+        check(t.format == .log && t.viewMode == .editor && t.title == "l.log", "после сохранения формат вкладки по расширению")
 
         let bom = work.appendingPathComponent("bom.txt")
         let bytes = Data([0xEF, 0xBB, 0xBF]) + Data("a".utf8)

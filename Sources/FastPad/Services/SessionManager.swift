@@ -944,23 +944,37 @@ final class SessionManager: ObservableObject {
         return saveAs(tab, to: url, selected: picker.selected)
     }
 
+    var confirmSaveAsReplacement: (URL) -> Bool = { url in
+        let alert = NSAlert()
+        alert.messageText = L10n.tr("Replace “\(url.lastPathComponent)”?", "Заменить «\(url.lastPathComponent)»?")
+        alert.addButton(withTitle: L10n.tr("Cancel", "Отмена"))
+        alert.addButton(withTitle: L10n.tr("Replace", "Заменить"))
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
     @discardableResult
     func saveAs(_ tab: TabDocument, to chosen: URL, selected: DocumentFormat) -> Bool {
         let (url, format) = DocumentFormat.resolveSave(url: chosen, selected: selected)
-        if TextFile.encode(tab.content, as: tab.encoding) == nil { tab.encoding = .utf8 }
+        // The panel only confirmed replacement at the exact path it returned.
+        if url != chosen, FileManager.default.fileExists(atPath: url.path),
+           !confirmSaveAsReplacement(url) { return false }
+        tab.syncContentFromEditor?()
+        let originalEncoding = tab.encoding
+        if TextFile.encode(tab.content, as: tab.encoding) == nil {
+            guard confirmConvertToUTF8(tab) else { return false }
+            tab.encoding = .utf8
+        }
         do {
             try write(tab, to: url)
             tab.fileURL = url
             tab.fileModifiedAt = modificationDate(of: url)
             tab.title = url.lastPathComponent
-            setFormat(format, for: tab)
-            revalidate(tab)
             recordRecentFile(url)
             dirtyBufferIDs.insert(tab.id)
-            objectWillChange.send()
-            scheduleSave()
+            setFormat(format, for: tab)
             return true
         } catch {
+            tab.encoding = originalEncoding
             Log.error("save as failed tab=\(tag(tab)) error=\(Log.code(error))")
             NSSound.beep()
             return false
