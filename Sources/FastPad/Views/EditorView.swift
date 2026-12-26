@@ -62,6 +62,9 @@ final class LineNumberRulerView: NSRulerView {
             .paragraphStyle: paragraph,
         ]
 
+        let editorFont = textView.font
+        let baselineOffset = textView.appliedBaselineOffset
+
         guard glyphRange.length > 0 else {
             let extra = layoutManager.extraLineFragmentRect
             if extra.height > 0 {
@@ -72,9 +75,16 @@ final class LineNumberRulerView: NSRulerView {
 
                 let label = "1" as NSString
                 let size = label.size(withAttributes: currentAttrs)
+                let drawY: CGFloat
+                if let editorFont {
+                    let editorBaselineFromTop = extra.height + editorFont.descender - baselineOffset
+                    drawY = point.y + editorBaselineFromTop - font.ascender
+                } else {
+                    drawY = point.y + (extra.height - size.height) / 2
+                }
                 let drawRect = NSRect(
                     x: 2,
-                    y: point.y + (extra.height - size.height) / 2,
+                    y: drawY,
                     width: self.ruleThickness - 6,
                     height: size.height
                 )
@@ -103,9 +113,16 @@ final class LineNumberRulerView: NSRulerView {
             let label = "\(number)" as NSString
             let attrs = lineIndex == currentLine ? currentAttrs : normalAttrs
             let size = label.size(withAttributes: attrs)
+            let drawY: CGFloat
+            if let editorFont {
+                let editorBaselineFromTop = fragmentRect.height + editorFont.descender - baselineOffset
+                drawY = point.y + editorBaselineFromTop - font.ascender
+            } else {
+                drawY = point.y + (fragmentRect.height - size.height) / 2
+            }
             let drawRect = NSRect(
                 x: 2,
-                y: point.y + (fragmentRect.height - size.height) / 2,
+                y: drawY,
                 width: self.ruleThickness - 6,
                 height: size.height
             )
@@ -121,6 +138,7 @@ final class FastPadTextView: NSTextView, NSTextStorageDelegate {
     var highlightedFormat: DocumentFormat?
     var syncedRevision = 0
     var appliedWordWrap: Bool?
+    var appliedBaselineOffset: CGFloat = 0
 
     // MARK: Line index
 
@@ -883,17 +901,24 @@ struct EditorView: NSViewRepresentable {
         func applyTypography(to textView: FastPadTextView, key: TypographyKey) {
             let font = EditorFont.resolve(name: key.fontName, size: key.fontSize)
             let spaceWidth = (" " as NSString).size(withAttributes: [.font: font]).width
+            let naturalLineHeight = font.ascender - font.descender + font.leading
+            let targetLineHeight = ceil(naturalLineHeight * key.lineHeightMultiple)
+            let baselineOffset = max(0, (targetLineHeight - naturalLineHeight) / 2)
+
             let paragraphStyle = NSMutableParagraphStyle()
-            paragraphStyle.lineHeightMultiple = key.lineHeightMultiple
+            paragraphStyle.minimumLineHeight = targetLineHeight
+            paragraphStyle.maximumLineHeight = targetLineHeight
             paragraphStyle.defaultTabInterval = max(8, spaceWidth * CGFloat(key.tabWidth))
             paragraphStyle.tabStops = []
 
             textView.font = font
+            textView.appliedBaselineOffset = baselineOffset
             textView.defaultParagraphStyle = paragraphStyle
             textView.typingAttributes = [
                 .font: font,
                 .foregroundColor: NSColor.labelColor,
-                .paragraphStyle: paragraphStyle
+                .paragraphStyle: paragraphStyle,
+                .baselineOffset: baselineOffset
             ]
 
             if let storage = textView.textStorage, storage.length > 0 {
@@ -903,6 +928,7 @@ struct EditorView: NSViewRepresentable {
                 storage.addAttribute(.font, value: font, range: fullRange)
                 storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: fullRange)
                 storage.addAttribute(.paragraphStyle, value: paragraphStyle, range: fullRange)
+                storage.addAttribute(.baselineOffset, value: baselineOffset, range: fullRange)
                 storage.endEditing()
                 textView.setSelectedRange(savedSelection)
             }
