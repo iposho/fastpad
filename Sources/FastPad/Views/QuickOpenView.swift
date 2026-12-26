@@ -16,7 +16,7 @@ struct QuickOpenView: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.secondary)
-                TextField("Быстрый переход по вкладкам и недавним файлам…", text: $query)
+                TextField(L10n.tr("Quick open tabs and recent files…", "Быстрый переход по вкладкам и недавним файлам…"), text: $query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                     .focused($isFocused)
@@ -38,7 +38,7 @@ struct QuickOpenView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     if items.isEmpty {
-                        Text("Ничего не найдено")
+                        Text(L10n.tr("Nothing found", "Ничего не найдено"))
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
                             .padding(16)
@@ -114,7 +114,7 @@ struct SearchAllView: View {
             HStack(spacing: 8) {
                 Image(systemName: "doc.text.magnifyingglass")
                     .foregroundColor(.secondary)
-                TextField("Поиск по всем вкладкам…", text: $query)
+                TextField(L10n.tr("Find in all tabs…", "Поиск по всем вкладкам…"), text: $query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                     .focused($isFocused)
@@ -133,13 +133,13 @@ struct SearchAllView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text("Введите текст для поиска по всем открытым вкладкам")
+                        Text(L10n.tr("Type to search all open tabs", "Введите текст для поиска по всем открытым вкладкам"))
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
                             .padding(16)
                             .frame(maxWidth: .infinity, alignment: .center)
                     } else if groups.isEmpty {
-                        Text("Совпадений не найдено")
+                        Text(L10n.tr("No matches found", "Совпадений не найдено"))
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
                             .padding(16)
