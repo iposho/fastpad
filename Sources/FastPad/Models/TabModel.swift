@@ -8,6 +8,10 @@ enum DocumentFormat: String, Codable, CaseIterable, Identifiable {
     case json = "json"
     case yaml = "yaml"
     case log = "log"
+    case shell = "sh"
+    case swift = "swift"
+    case javascript = "js"
+    case sql = "sql"
     case csv = "csv"
 
     var id: String { rawValue }
@@ -19,6 +23,10 @@ enum DocumentFormat: String, Codable, CaseIterable, Identifiable {
         case .json:      return "JSON"
         case .yaml:      return "YAML"
         case .log:       return "Log"
+        case .shell: return "Shell"
+        case .swift: return "Swift"
+        case .javascript: return "JavaScript"
+        case .sql: return "SQL"
         case .csv:       return "CSV"
         }
     }
@@ -35,6 +43,10 @@ enum DocumentFormat: String, Codable, CaseIterable, Identifiable {
         case "json", "geojson":         return .json
         case "yml", "yaml":             return .yaml
         case "log":                     return .log
+        case "sh", "bash", "zsh", "ksh": return .shell
+        case "swift": return .swift
+        case "js", "mjs", "cjs", "jsx": return .javascript
+        case "sql": return .sql
         case "csv", "tsv":              return .csv
         default:                        return .plainText
         }

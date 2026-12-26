@@ -158,76 +158,9 @@ enum FormatValidator {
         case .json:
             return JSONFormatter.validate(text)
         case .yaml:
-            return validateYAML(text)
+            return YAMLParser.validate(text)
         default:
             return .none
         }
-    }
-
-    private static func validateYAML(_ text: String) -> ValidationStatus {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return .none }
-
-        let lines = text.components(separatedBy: .newlines)
-        for (idx, line) in lines.enumerated() {
-            let lineNum = idx + 1
-            let stripped = line.trimmingCharacters(in: .whitespaces)
-            if stripped.isEmpty || stripped.hasPrefix("#") || stripped == "---" || stripped == "..." {
-                continue
-            }
-
-            let leadingSpaces = line.prefix(while: { $0 == " " || $0 == "\t" })
-            if leadingSpaces.contains("\t") {
-                return .invalid(message: L10n.tr("Tab character in indentation", "Табуляция в отступе"), line: lineNum)
-            }
-
-            if hasUnclosedQuote(in: stripYAMLComment(stripped)) {
-                return .invalid(message: L10n.tr("Unclosed quote", "Не закрыта кавычка"), line: lineNum)
-            }
-        }
-        return .valid(L10n.tr("YAML OK", "YAML в порядке"))
-    }
-
-    private static func stripYAMLComment(_ line: String) -> String {
-        var inSingle = false
-        var inDouble = false
-        var escaped = false
-        var result = ""
-        for ch in line {
-            if escaped {
-                result.append(ch)
-                escaped = false
-                continue
-            }
-            if ch == "\\" && inDouble {
-                escaped = true
-                result.append(ch)
-                continue
-            }
-            if ch == "'" && !inDouble { inSingle.toggle() }
-            if ch == "\"" && !inSingle { inDouble.toggle() }
-            if ch == "#" && !inSingle && !inDouble { break }
-            result.append(ch)
-        }
-        return result
-    }
-
-    private static func hasUnclosedQuote(in line: String) -> Bool {
-        var inSingle = false
-        var inDouble = false
-        var escaped = false
-        for ch in line {
-            if escaped {
-                escaped = false
-                continue
-            }
-            if ch == "\\" && inDouble {
-                escaped = true
-                continue
-            }
-            if ch == "'" && !inDouble { inSingle.toggle() }
-            if ch == "\"" && !inSingle { inDouble.toggle() }
-        }
-        return inSingle || inDouble
     }
 }

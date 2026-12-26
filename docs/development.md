@@ -77,6 +77,6 @@ All UI strings go through `L10n.tr("English", "Русский")`; the language i
 
 ## Help
 
-The help text lives in `docs/help.en.md` and `docs/help.ru.md`; keep their sections in step. The build copies both into the app, and the help window renders them with the Markdown preview. The preview does not support tables.
+The help text lives in `docs/help.en.md` and `docs/help.ru.md`; keep their sections in step. The build copies both into the app, and the help window renders them with the Markdown preview.
 
 To add a language, add `docs/help.<code>.md` and a case in `HelpLanguage`.
