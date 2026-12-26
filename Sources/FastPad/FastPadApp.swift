@@ -1,6 +1,106 @@
 import SwiftUI
 import AppKit
 
+@MainActor
+final class StatusBarController: NSObject {
+    static let shared = StatusBarController()
+    private var statusItem: NSStatusItem?
+
+    func update(visible: Bool) {
+        if visible {
+            guard statusItem == nil else { return }
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            if let button = item.button {
+                button.image = Self.makeTemplateIcon()
+                button.toolTip = "FastPad"
+                button.target = self
+                button.action = #selector(handleClick(_:))
+                button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            }
+            statusItem = item
+        } else {
+            if let item = statusItem {
+                NSStatusBar.system.removeStatusItem(item)
+                statusItem = nil
+            }
+        }
+    }
+
+    @objc private func handleClick(_ sender: NSStatusBarButton) {
+        guard let event = NSApp.currentEvent else {
+            showMainWindow()
+            return
+        }
+        if event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
+            showContextMenu(from: sender)
+        } else {
+            showMainWindow()
+        }
+    }
+
+    @objc private func showMainWindow() {
+        NSApp.activate(ignoringOtherApps: true)
+        if let mainWindow = NSApp.windows.first(where: { $0.canBecomeMain && $0.title != "Настройки FastPad" }) {
+            if mainWindow.isMiniaturized {
+                mainWindow.deminiaturize(nil)
+            }
+            mainWindow.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    @objc private func newTabAction() {
+        SessionManager.shared.createNewTab()
+        showMainWindow()
+    }
+
+    @objc private func openSettingsAction() {
+        SettingsWindowController.shared.show()
+    }
+
+    @objc private func quitAction() {
+        NSApp.terminate(nil)
+    }
+
+    private func showContextMenu(from button: NSStatusBarButton) {
+        let menu = NSMenu()
+        let showItem = NSMenuItem(title: "Показать FastPad", action: #selector(showMainWindow), keyEquivalent: "")
+        showItem.target = self
+        menu.addItem(showItem)
+
+        let newTabItem = NSMenuItem(title: "Новая вкладка", action: #selector(newTabAction), keyEquivalent: "t")
+        newTabItem.target = self
+        menu.addItem(newTabItem)
+
+        let settingsItem = NSMenuItem(title: "Настройки…", action: #selector(openSettingsAction), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+
+        menu.addItem(.separator())
+
+        let quitItem = NSMenuItem(title: "Выйти из FastPad", action: #selector(quitAction), keyEquivalent: "q")
+        quitItem.target = self
+        menu.addItem(quitItem)
+
+        statusItem?.menu = menu
+        button.performClick(nil)
+        statusItem?.menu = nil
+    }
+
+    private static func makeTemplateIcon() -> NSImage {
+        let size = NSSize(width: 18, height: 18)
+        let image = NSImage(size: size, flipped: false) { _ in
+            NSColor.black.setFill()
+            // Geometric F matching the De Stijl app icon
+            NSBezierPath(rect: NSRect(x: 4, y: 2.5, width: 3, height: 10.2)).fill()  // vertical stem
+            NSBezierPath(rect: NSRect(x: 4, y: 12.7, width: 10.5, height: 2.8)).fill() // top beam
+            NSBezierPath(rect: NSRect(x: 7, y: 8.1, width: 5.8, height: 2.6)).fill()  // middle bar
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+}
+
 final class SettingsWindowController {
     static let shared = SettingsWindowController()
     private var window: NSWindow?
@@ -20,7 +120,7 @@ final class SettingsWindowController {
         let win = NSWindow(contentViewController: hosting)
         win.title = "Настройки FastPad"
         win.styleMask = [.titled, .closable]
-        win.setContentSize(NSSize(width: 460, height: 470))
+        win.setContentSize(NSSize(width: 460, height: 540))
         win.isReleasedWhenClosed = false
         win.center()
         win.makeKeyAndOrderFront(nil)
@@ -34,7 +134,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Task { @MainActor in
             SessionManager.shared.applyThemeAppearance()
+            StatusBarController.shared.update(visible: SessionManager.shared.showInMenuBar)
         }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        return !MainActor.assumeIsolated { SessionManager.shared.showInMenuBar }
     }
 
     func applicationWillResignActive(_ notification: Notification) {

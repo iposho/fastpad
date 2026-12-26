@@ -25,6 +25,12 @@ final class SessionManager: ObservableObject {
     @Published var useSpacesForTab: Bool = true {
         didSet { scheduleSave() }
     }
+    @Published var showInMenuBar: Bool = false {
+        didSet {
+            StatusBarController.shared.update(visible: showInMenuBar)
+            scheduleSave()
+        }
+    }
     @Published var theme: AppTheme = .system {
         didSet {
             applyThemeAppearance()
@@ -79,6 +85,7 @@ final class SessionManager: ObservableObject {
         self.lineHeightMultiple = min(max(manifest.lineHeightMultiple, 1.0), 2.0)
         self.tabWidth = [2, 4, 8].contains(manifest.tabWidth) ? manifest.tabWidth : 4
         self.useSpacesForTab = manifest.useSpacesForTab
+        self.showInMenuBar = manifest.showInMenuBar
         self.theme = manifest.theme
         applyThemeAppearance()
 
@@ -165,6 +172,7 @@ final class SessionManager: ObservableObject {
             lineHeightMultiple: lineHeightMultiple,
             tabWidth: tabWidth,
             useSpacesForTab: useSpacesForTab,
+            showInMenuBar: showInMenuBar,
             theme: theme
         )
 

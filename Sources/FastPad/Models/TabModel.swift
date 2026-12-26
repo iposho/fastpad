@@ -140,6 +140,7 @@ struct SessionManifest: Codable {
     var lineHeightMultiple: CGFloat = 1.2
     var tabWidth: Int = 4
     var useSpacesForTab: Bool = true
+    var showInMenuBar: Bool = false
     var theme: AppTheme
 
     init(
@@ -151,6 +152,7 @@ struct SessionManifest: Codable {
         lineHeightMultiple: CGFloat = 1.2,
         tabWidth: Int = 4,
         useSpacesForTab: Bool = true,
+        showInMenuBar: Bool = false,
         theme: AppTheme
     ) {
         self.version = version
@@ -161,6 +163,7 @@ struct SessionManifest: Codable {
         self.lineHeightMultiple = lineHeightMultiple
         self.tabWidth = tabWidth
         self.useSpacesForTab = useSpacesForTab
+        self.showInMenuBar = showInMenuBar
         self.theme = theme
     }
 
@@ -174,6 +177,7 @@ struct SessionManifest: Codable {
         lineHeightMultiple = try container.decodeIfPresent(CGFloat.self, forKey: .lineHeightMultiple) ?? 1.2
         tabWidth = try container.decodeIfPresent(Int.self, forKey: .tabWidth) ?? 4
         useSpacesForTab = try container.decodeIfPresent(Bool.self, forKey: .useSpacesForTab) ?? true
+        showInMenuBar = try container.decodeIfPresent(Bool.self, forKey: .showInMenuBar) ?? false
         theme = try container.decodeIfPresent(AppTheme.self, forKey: .theme) ?? .system
     }
 }

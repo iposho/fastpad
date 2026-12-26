@@ -84,9 +84,16 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
             }
+
+            Section("Верхняя панель (меню-бар)") {
+                Toggle("Показывать иконку в верхней панели", isOn: $session.showInMenuBar)
+                Text("При закрытии окна FastPad останется доступным в меню-баре.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 470)
+        .frame(width: 460, height: 540)
         .preferredColorScheme(session.theme.colorScheme)
     }
 }
