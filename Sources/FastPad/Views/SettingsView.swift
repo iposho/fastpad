@@ -191,7 +191,6 @@ struct SettingsView: View {
         }
         .padding(.top, 10)
         .frame(width: 580, height: 600)
-        .preferredColorScheme(session.theme.colorScheme)
         .onAppear { opensAtLogin = SMAppService.mainApp.status == .enabled }
     }
 

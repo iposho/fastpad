@@ -5,6 +5,7 @@ struct ContentView: View {
     @EnvironmentObject private var session: SessionManager
     @State private var isDropTargeted = false
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(spacing: 0) {
@@ -43,6 +44,9 @@ struct ContentView: View {
                 }
             }
         }
+        .toolbarBackground(Color(nsColor: .windowBackgroundColor), for: .windowToolbar)
+        .toolbarBackground(.visible, for: .windowToolbar)
+        .toolbarColorScheme(colorScheme, for: .windowToolbar)
         .onAppear {
             MainWindow.open = { openWindow(id: MainWindow.id) }
         }
@@ -94,7 +98,7 @@ struct ContentView: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size))
-                .foregroundColor(.secondary)
+                .foregroundColor(.primary)
                 .offset(y: nudge)
                 .frame(width: 26, height: 24)
                 .contentShape(Rectangle())
