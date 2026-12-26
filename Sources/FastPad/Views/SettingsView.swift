@@ -129,6 +129,11 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
             }
+
+            Section(L10n.tr("Editor", "Редактор")) {
+                Toggle(L10n.tr("Word wrap", "Перенос строк"), isOn: $session.wordWrap)
+                Toggle(L10n.tr("Trim trailing whitespace on save", "Обрезать пробелы в конце строк при сохранении"), isOn: $session.trimTrailingWhitespaceOnSave)
+            }
             }
             .tabItem { Label(L10n.tr("Editor", "Редактор"), systemImage: "square.and.pencil") }
         }

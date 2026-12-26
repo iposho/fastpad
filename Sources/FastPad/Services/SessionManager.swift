@@ -54,6 +54,12 @@ final class SessionManager: ObservableObject {
     @Published var recentFiles: [URL] = []
     @Published var showQuickOpen: Bool = false
     @Published var showSearchAll: Bool = false
+    @Published var wordWrap: Bool = true {
+        didSet { scheduleSave() }
+    }
+    @Published var trimTrailingWhitespaceOnSave: Bool = false {
+        didSet { scheduleSave() }
+    }
 
     private let maxRecentFiles = 15
 
@@ -141,6 +147,8 @@ final class SessionManager: ObservableObject {
                 $0.fileURL != nil || FileManager.default.fileExists(atPath: closedFileURL(for: $0.id).path)
             }
             recentFiles = manifest.recentFiles
+            wordWrap = manifest.wordWrap
+            trimTrailingWhitespaceOnSave = manifest.trimTrailingWhitespaceOnSave
         }
 
         var restoredTabs: [TabDocument] = []
@@ -148,9 +156,16 @@ final class SessionManager: ObservableObject {
         for meta in manifest?.tabs ?? [] {
             knownIDs.insert(meta.id)
             let buffer = try? String(contentsOf: bufferFileURL(for: meta.id), encoding: .utf8)
-            let fromFile = buffer == nil ? meta.fileURL.flatMap { TextFile.read($0)?.text } : nil
+            let bufferDetection = buffer.map { LineEnding.detect(in: $0) }
+            var fallbackContent: String?
+            var fallbackEnding: LineEnding?
+            if buffer == nil, let url = meta.fileURL, let (raw, _) = TextFile.read(url) {
+                let detected = LineEnding.detect(in: raw)
+                fallbackContent = detected.normalized
+                fallbackEnding = detected.ending
+            }
             // Вкладка из резервного манифеста, чей буфер уже удалён, была закрыта пользователем.
-            if buffer == nil, fromFile == nil, meta.fileURL == nil, readManifest(at: manifestURL) == nil {
+            if buffer == nil, fallbackContent == nil, meta.fileURL == nil, readManifest(at: manifestURL) == nil {
                 continue
             }
             let doc = TabDocument(
@@ -159,7 +174,7 @@ final class SessionManager: ObservableObject {
                 fileURL: meta.fileURL,
                 format: meta.format,
                 viewMode: meta.format.supportsPreview ? meta.viewMode : .editor,
-                content: buffer ?? fromFile ?? "",
+                content: bufferDetection?.normalized ?? fallbackContent ?? "",
                 cursorLocation: meta.cursorLocation,
                 cursorLength: meta.cursorLength,
                 isDirty: meta.isDirty,
@@ -167,6 +182,7 @@ final class SessionManager: ObservableObject {
             )
             doc.fileModifiedAt = meta.fileModifiedAt
             doc.encoding = meta.encoding ?? .utf8
+            doc.lineEnding = meta.lineEnding ?? bufferDetection?.ending ?? fallbackEnding ?? .lf
             revalidate(doc)
             restoredTabs.append(doc)
         }
@@ -204,7 +220,10 @@ final class SessionManager: ObservableObject {
                   let content = try? String(contentsOf: url, encoding: .utf8),
                   !content.isEmpty
             else { continue }
-            result.append(TabDocument(id: id, title: "\(L10n.tr("Recovered", "Восстановлено")) \(result.count + 1)", content: content))
+            let detected = LineEnding.detect(in: content)
+            let doc = TabDocument(id: id, title: "\(L10n.tr("Recovered", "Восстановлено")) \(result.count + 1)", content: detected.normalized)
+            doc.lineEnding = detected.ending
+            result.append(doc)
         }
         return result
     }
@@ -234,9 +253,11 @@ final class SessionManager: ObservableObject {
                 continue
             }
             if let known = tab.fileModifiedAt, abs(current.timeIntervalSince(known)) <= 0.001 { continue }
-            guard let (content, info) = TextFile.read(url) else { continue }
+            guard let (rawContent, info) = TextFile.read(url) else { continue }
+            let (content, ending) = LineEnding.detect(in: rawContent)
             tab.fileModifiedAt = current
             tab.encoding = info
+            tab.lineEnding = ending
             if content != tab.content {
                 Log.info("external reload tab=\(tag(tab)) bytes=\(content.utf8.count)")
                 tab.content = content
@@ -405,7 +426,9 @@ final class SessionManager: ObservableObject {
             theme: theme,
             autoSave: autoSaveMode,
             recentlyClosed: recentlyClosed,
-            recentFiles: recentFiles
+            recentFiles: recentFiles,
+            wordWrap: wordWrap,
+            trimTrailingWhitespaceOnSave: trimTrailingWhitespaceOnSave
         )
 
         let closedWrites = pendingClosedContent
@@ -598,7 +621,9 @@ final class SessionManager: ObservableObject {
             ?? (try? String(contentsOf: closedFileURL(for: meta.id), encoding: .utf8))
         removedClosedIDs.insert(meta.id)
 
-        var content = stored ?? ""
+        let storedDetection = stored.map { LineEnding.detect(in: $0) }
+        var content = storedDetection?.normalized ?? ""
+        var lineEnding = meta.lineEnding ?? storedDetection?.ending ?? .lf
         var isDirty = meta.isDirty
         var fileModifiedAt = meta.fileModifiedAt
         var encoding = meta.encoding ?? .utf8
@@ -609,7 +634,9 @@ final class SessionManager: ObservableObject {
                 return
             }
             if let (fresh, info) = TextFile.read(url) {
-                content = fresh
+                let detected = LineEnding.detect(in: fresh)
+                content = detected.normalized
+                lineEnding = detected.ending
                 encoding = info
                 fileModifiedAt = modificationDate(of: url)
             } else {
@@ -629,6 +656,7 @@ final class SessionManager: ObservableObject {
         )
         doc.fileModifiedAt = fileModifiedAt
         doc.encoding = encoding
+        doc.lineEnding = lineEnding
         revalidate(doc)
         tabs.append(doc)
         dirtyBufferIDs.insert(doc.id)
@@ -693,6 +721,15 @@ final class SessionManager: ObservableObject {
         scheduleSave()
     }
 
+    func setLineEnding(_ ending: LineEnding, for tab: TabDocument) {
+        guard tab.lineEnding != ending else { return }
+        tab.lineEnding = ending
+        if tab.fileURL != nil { tab.isDirty = true }
+        dirtyBufferIDs.insert(tab.id)
+        objectWillChange.send()
+        scheduleSave()
+    }
+
     // MARK: - Font & Theme
 
     func increaseFontSize() { fontSize = min(fontSize + 1, 32) }
@@ -742,11 +779,12 @@ final class SessionManager: ObservableObject {
                 continue
             }
 
-            guard let (content, info) = TextFile.read(url) else {
+            guard let (rawContent, info) = TextFile.read(url) else {
                 Log.warn("open failed, unreadable or binary")
                 reportUnreadable(url)
                 continue
             }
+            let (content, lineEnding) = LineEnding.detect(in: rawContent)
             let format = DocumentFormat.detect(from: url)
             Log.info("open format=\(format.rawValue) encoding=\(info.displayName) bytes=\(content.utf8.count)")
             recordRecentFile(url)
@@ -766,6 +804,7 @@ final class SessionManager: ObservableObject {
                 only.isDirty = false
                 only.fileModifiedAt = modificationDate(of: url)
                 only.encoding = info
+                only.lineEnding = lineEnding
                 only.undoManager.removeAllActions()
                 only.editorView = nil
                 revalidate(only)
@@ -780,6 +819,7 @@ final class SessionManager: ObservableObject {
                 )
                 doc.fileModifiedAt = modificationDate(of: url)
                 doc.encoding = info
+                doc.lineEnding = lineEnding
                 revalidate(doc)
                 tabs.append(doc)
                 dirtyBufferIDs.insert(doc.id)
@@ -798,11 +838,13 @@ final class SessionManager: ObservableObject {
 
     func reopen(_ tab: TabDocument, as encoding: String.Encoding) {
         guard let url = tab.fileURL, !tab.isDirty else { return }
-        guard let (content, info) = TextFile.read(url, as: encoding) else {
+        guard let (rawContent, info) = TextFile.read(url, as: encoding) else {
             NSSound.beep()
             return
         }
+        let (content, ending) = LineEnding.detect(in: rawContent)
         tab.encoding = info
+        tab.lineEnding = ending
         tab.content = content
         tab.fileModifiedAt = modificationDate(of: url)
         revalidate(tab)
@@ -832,11 +874,35 @@ final class SessionManager: ObservableObject {
 
     private struct UnrepresentableText: Error {}
 
+    /// Обрезает пробелы и табуляции в конце каждой строки.
+    static func trimTrailingWhitespace(_ text: String) -> String {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        var out: [Substring] = []
+        out.reserveCapacity(lines.count)
+        for var line in lines {
+            while let last = line.last, last == " " || last == "\t" {
+                line = line.dropLast()
+            }
+            out.append(line)
+        }
+        return out.joined(separator: "\n")
+    }
+
     private func write(_ tab: TabDocument, to url: URL) throws {
         tab.syncContentFromEditor?()
-        guard let data = TextFile.encode(tab.content, as: tab.encoding) else { throw UnrepresentableText() }
+        let trimmed = trimTrailingWhitespaceOnSave
+            ? Self.trimTrailingWhitespace(tab.content)
+            : tab.content
+        let text = tab.lineEnding.apply(to: trimmed)
+        guard let data = TextFile.encode(text, as: tab.encoding) else { throw UnrepresentableText() }
         // Пишем по цели симлинка, иначе атомарная запись заменит ссылку обычным файлом.
         try SessionManager.atomicWriteWithFullSync(data, to: url.resolvingSymlinksInPath())
+        if trimmed != tab.content {
+            tab.content = trimmed
+            tab.cursorLocation = min(tab.cursorLocation, (trimmed as NSString).length)
+            tab.cursorLength = 0
+            dirtyBufferIDs.insert(tab.id)
+        }
         tab.fileModifiedAt = modificationDate(of: url)
         tab.isDirty = false
         scheduleSave()

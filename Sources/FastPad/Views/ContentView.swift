@@ -115,6 +115,7 @@ struct ContentView: View {
             lineHeightMultiple: session.lineHeightMultiple,
             tabWidth: session.tabWidth,
             useSpacesForTab: session.useSpacesForTab,
+            wordWrap: session.wordWrap,
             onContentChanged: { session.markContentChanged(for: tab) },
             onCursorChanged: { range in session.markCursorChanged(for: tab, range: range) }
         )

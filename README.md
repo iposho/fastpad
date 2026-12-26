@@ -10,7 +10,7 @@ Its one promise is that nothing gets lost. Open tabs, drafts and unsaved edits s
 
 Open files from Finder, search across tabs, or reopen a closed tab with ⇧⌘T. FastPad keeps up to 20 closed tabs across restarts, including discarded drafts. The interface follows your system language (English or Russian).
 
-FastPad also handles several text encodings, JSON and YAML validation, JSON formatting, Markdown and CSV preview, and light syntax highlighting.
+FastPad also has line numbers, word wrap, multiple cursors, LF/CRLF line endings, several text encodings, JSON and YAML validation, JSON formatting, Markdown and CSV preview, and light syntax highlighting.
 
 ## Install and build
 
