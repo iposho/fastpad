@@ -51,6 +51,21 @@ struct ContentView: View {
                 .stroke(Color.accentColor, lineWidth: isDropTargeted ? 3 : 0)
                 .padding(2)
         )
+        .overlay {
+            if session.showQuickOpen {
+                Color.black.opacity(0.2)
+                    .ignoresSafeArea()
+                    .onTapGesture { session.showQuickOpen = false }
+                QuickOpenView(isPresented: $session.showQuickOpen)
+                    .environmentObject(session)
+            } else if session.showSearchAll {
+                Color.black.opacity(0.2)
+                    .ignoresSafeArea()
+                    .onTapGesture { session.showSearchAll = false }
+                SearchAllView(isPresented: $session.showSearchAll)
+                    .environmentObject(session)
+            }
+        }
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers: providers)
         }

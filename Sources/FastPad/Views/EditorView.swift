@@ -252,7 +252,9 @@ struct EditorView: NSViewRepresentable {
         var isEditingFromTextView = false
         var isProgrammaticUpdate = false
         private var highlightWorkItem: DispatchWorkItem?
+        private var contentSyncWorkItem: DispatchWorkItem?
         private var scrollObserver: NSObjectProtocol?
+        private static let largeDocumentThreshold = 500_000
 
         init(_ parent: EditorView) {
             self.parent = parent
@@ -334,16 +336,44 @@ struct EditorView: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard !isProgrammaticUpdate, let textView = notification.object as? FastPadTextView else { return }
 
+            let length = textView.textStorage?.length ?? 0
+            if length > Self.largeDocumentThreshold {
+                // В очень больших файлах не копируем весь текст на каждое нажатие.
+                let tab = parent.tab
+                tab.syncContentFromEditor = { [weak self, weak textView, weak tab] in
+                    guard let self, let textView, let tab else { return }
+                    self.contentSyncWorkItem?.cancel()
+                    self.contentSyncWorkItem = nil
+                    self.syncFullContent(from: textView, into: tab)
+                }
+                if tab.fileURL != nil { tab.isDirty = true }
+                tab.updatedAt = Date()
+                contentSyncWorkItem?.cancel()
+                let syncItem = DispatchWorkItem { [weak self, weak textView, weak tab] in
+                    guard let self, let textView, let tab else { return }
+                    self.syncFullContent(from: textView, into: tab)
+                    self.parent.onContentChanged()
+                }
+                contentSyncWorkItem = syncItem
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: syncItem)
+                scheduleHighlight(for: textView, delay: 0)
+                return
+            }
+
+            syncFullContent(from: textView, into: parent.tab)
+            parent.onContentChanged()
+            scheduleHighlight(for: textView, delay: 0)
+        }
+
+        private func syncFullContent(from textView: FastPadTextView, into tab: TabDocument) {
             isEditingFromTextView = true
             // Строка из NSTextView лениво мостится из NSString, и любой проход по ней очень медленный.
             // Через Data получается родная UTF-8 строка.
             let data = textView.textStorage?.mutableString.data(using: String.Encoding.utf8.rawValue) ?? Data()
-            parent.tab.content = String(decoding: data, as: UTF8.self)
-            textView.syncedRevision = parent.tab.revision
-            parent.onContentChanged()
+            tab.content = String(decoding: data, as: UTF8.self)
+            textView.syncedRevision = tab.revision
+            tab.syncContentFromEditor = nil
             isEditingFromTextView = false
-
-            scheduleHighlight(for: textView, delay: 0)
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {

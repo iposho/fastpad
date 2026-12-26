@@ -162,6 +162,7 @@ struct SessionManifest: Codable {
     var theme: AppTheme
     var autoSave: AutoSaveMode = .off
     var recentlyClosed: [TabMetadata] = []
+    var recentFiles: [URL] = []
 
     init(
         version: Int = 1,
@@ -175,7 +176,8 @@ struct SessionManifest: Codable {
         showInMenuBar: Bool = false,
         theme: AppTheme,
         autoSave: AutoSaveMode = .off,
-        recentlyClosed: [TabMetadata] = []
+        recentlyClosed: [TabMetadata] = [],
+        recentFiles: [URL] = []
     ) {
         self.version = version
         self.activeTabID = activeTabID
@@ -189,6 +191,7 @@ struct SessionManifest: Codable {
         self.theme = theme
         self.autoSave = autoSave
         self.recentlyClosed = recentlyClosed
+        self.recentFiles = recentFiles
     }
 
     init(from decoder: Decoder) throws {
@@ -205,6 +208,7 @@ struct SessionManifest: Codable {
         theme = try container.decodeIfPresent(AppTheme.self, forKey: .theme) ?? .system
         autoSave = try container.decodeIfPresent(AutoSaveMode.self, forKey: .autoSave) ?? .off
         recentlyClosed = try container.decodeIfPresent([TabMetadata].self, forKey: .recentlyClosed) ?? []
+        recentFiles = try container.decodeIfPresent([URL].self, forKey: .recentFiles) ?? []
     }
 }
 
@@ -262,6 +266,8 @@ final class TabDocument: ObservableObject, Identifiable {
     /// У каждой вкладки свои редактор и история отмены.
     let undoManager = UndoManager()
     var editorView: NSScrollView?
+    /// Сбрасывает отложенную синхронизацию из NSTextView (для больших файлов).
+    var syncContentFromEditor: (() -> Void)?
     private var cachedCounts: (lines: Int, characters: Int)?
 
     init(
