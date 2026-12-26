@@ -4,24 +4,37 @@
 
 # FastPad
 
-A small native text editor for macOS, written in Swift with SwiftUI and AppKit. No external dependencies.
+A small native text editor for macOS. Quit it or reboot without saving, and your tabs, drafts and unsaved edits are there next time. Quitting never asks "Save changes?".
 
-Its one promise is that nothing gets lost. Open tabs, drafts and unsaved edits survive quitting and rebooting, and quitting never asks "Save changes?".
+Written in Swift with SwiftUI and AppKit, no external dependencies. The interface is in English and Russian.
 
-Open files from Finder, search across tabs, or reopen a closed tab with ⇧⌘T. FastPad keeps closed tabs across restarts, including discarded drafts: 20 by default, configurable in Settings. The interface follows your system language (English or Russian).
+## What it does
 
-FastPad also has line numbers, word wrap, multiple cursors, LF/CRLF line endings, several text encodings, JSON and YAML validation, JSON formatting, Markdown and CSV preview, and light syntax highlighting.
+- **Keeps everything open.** Tabs, drafts that were never saved to a file and unsaved edits survive quitting and rebooting. ⇧⌘T reopens a closed tab, even a discarded draft.
+- **Finds things.** ⌘P jumps to a tab or a recent file, ⇧⌘F searches the text of all open tabs.
+- **Edits text.** Multiple cursors (⌘D), line numbers, word wrap, find and replace, go to line.
+- **Checks JSON and YAML.** Shows the line with the error; formats and minifies JSON.
+- **Previews Markdown and CSV.** Side by side with the text or on its own. CSV tables can be sorted and filtered without changing the file.
+- **Opens older encodings.** UTF-8, UTF-16, Windows-1251, KOI8-R, CP866 and Windows-1252, LF and CRLF line endings.
 
-## Install and build
+## Good to know
 
-Runs on macOS 13.0 or later. To build you need Xcode or the Swift Command Line Tools with the macOS 26 SDK.
+- After a sudden power loss, the very last changes may be missing.
+- Undo history does not survive a restart.
+- Drafts are stored on your Mac as plain text files.
+
+## Install
+
+There is no ready-made download yet, so you build the app yourself. It runs on macOS 13 or later. Building needs Xcode or the Swift Command Line Tools with the macOS 26 SDK.
 
 ```bash
+git clone https://github.com/iposho/fastpad.git
+cd fastpad
 scripts/build.sh
 open build/FastPad.app
 ```
 
-To install, quit FastPad and copy `build/FastPad.app` to `/Applications`. The app is signed ad-hoc.
+To keep it, quit FastPad and copy `build/FastPad.app` to `/Applications`. The app is signed ad-hoc and not notarized.
 
 ## Documentation
 
