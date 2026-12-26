@@ -8,6 +8,15 @@ A small native text editor for macOS. Quit it or reboot without saving, and your
 
 Written in Swift with SwiftUI and AppKit, no external dependencies. The interface is in English and Russian.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="Resources/window.png" />
+    <img src="Resources/demo.gif" alt="Typing JSON in FastPad: the status bar shows an error on line 4, a missing comma is added, Pretty Print formats the text" width="800" />
+  </picture>
+</p>
+
+<p align="center">FastPad checks JSON as you type and formats it with Pretty Print.</p>
+
 ## What it does
 
 - **Keeps everything open.** Tabs, drafts that were never saved to a file and unsaved edits survive quitting and rebooting. ⇧⌘T reopens a closed tab, even a discarded draft.
