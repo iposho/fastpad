@@ -35,7 +35,7 @@ Auto save to files is set in Settings, on the Files tab:
 - On tab or app switch.
 - One second after typing.
 
-Auto save does not touch drafts that have no file.
+Auto save does not touch drafts that have no file. The status bar shows the time of the last save (or the reason if saving failed); you can hide the quiet save time with "Show save status in status bar" in the same section.
 
 ## When another program changes a file
 

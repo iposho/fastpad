@@ -78,6 +78,7 @@ struct SettingsView: View {
                 Text(L10n.tr("Drafts and unsaved edits always survive quitting and rebooting. This setting additionally writes changes into the open files themselves.", "Черновики и несохранённые правки переживают выход и перезагрузку всегда. Эта настройка дополнительно записывает изменения в сами открытые файлы."))
                     .font(.caption)
                     .foregroundColor(.secondary)
+                Toggle(L10n.tr("Show save status in status bar", "Показывать статус сохранения в строке состояния"), isOn: $session.showSaveStatus)
             }
 
             Section(L10n.tr("Closed tabs", "Закрытые вкладки")) {

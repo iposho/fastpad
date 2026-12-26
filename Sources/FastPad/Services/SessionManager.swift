@@ -63,6 +63,9 @@ final class SessionManager: ObservableObject {
     @Published var trimTrailingWhitespaceOnSave: Bool = false {
         didSet { scheduleSave() }
     }
+    @Published var showSaveStatus: Bool = true {
+        didSet { scheduleSave() }
+    }
 
     private let maxRecentFiles = 15
 
@@ -173,6 +176,7 @@ final class SessionManager: ObservableObject {
             wordWrap = manifest.wordWrap
             lineNumbers = manifest.lineNumbers
             trimTrailingWhitespaceOnSave = manifest.trimTrailingWhitespaceOnSave
+            showSaveStatus = manifest.showSaveStatus
         }
 
         trimHistory()
@@ -299,12 +303,14 @@ final class SessionManager: ObservableObject {
     private func autoSave(_ tab: TabDocument) {
         guard !isRestoring, tab.isDirty, let url = tab.fileURL else { return }
         guard !changedOnDisk(tab) else {
+            tab.saveStatus = .failed(L10n.tr("File changed on disk", "Файл изменён на диске"))
             Log.warn("autosave skipped, conflict tab=\(tag(tab))")
             return
         }
         do {
             try write(tab, to: url)
         } catch {
+            tab.saveStatus = .failed(error.localizedDescription)
             Log.error("autosave failed tab=\(tag(tab)) error=\(Log.code(error))")
         }
     }
@@ -454,7 +460,8 @@ final class SessionManager: ObservableObject {
             recentFiles: recentFiles,
             wordWrap: wordWrap,
             lineNumbers: lineNumbers,
-            trimTrailingWhitespaceOnSave: trimTrailingWhitespaceOnSave
+            trimTrailingWhitespaceOnSave: trimTrailingWhitespaceOnSave,
+            showSaveStatus: showSaveStatus
         )
 
         manifest.language = language
@@ -940,6 +947,7 @@ final class SessionManager: ObservableObject {
         }
         tab.fileModifiedAt = modificationDate(of: url)
         tab.isDirty = false
+        tab.saveStatus = .saved(Date())
         scheduleSave()
     }
 
@@ -960,6 +968,7 @@ final class SessionManager: ObservableObject {
             tab.encoding = .utf8
             return save(tab)
         } catch {
+            tab.saveStatus = .failed(error.localizedDescription)
             Log.error("save failed tab=\(tag(tab)) error=\(Log.code(error))")
             return saveAs(tab)
         }

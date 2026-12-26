@@ -397,6 +397,19 @@ MainActor.assumeIsolated {
         try! bytes.write(to: bom)
         m.openFiles(urls: [bom]); m.save(m.activeTab!)
         check(m.activeTab!.content == "a" && (try! Data(contentsOf: bom)) == bytes, "BOM сохраняется")
+        if case .saved = m.activeTab!.saveStatus { check(true, "статус сохранения обновляется") } else { check(false, "статус сохранения обновляется") }
+        check(m.showSaveStatus, "настройка показа статуса включена по умолчанию")
+        let oldManifest = Data(#"{"tabs":[],"fontSize":13,"theme":"system"}"#.utf8)
+        let decodedOld = try! JSONDecoder().decode(SessionManifest.self, from: oldManifest)
+        check(decodedOld.showSaveStatus, "старый манифест включает показ статуса сохранения")
+        let savedTab = m.activeTab!
+        type(savedTab, "changed in app")
+        try! Data("changed on disk".utf8).write(to: bom)
+        savedTab.fileModifiedAt = Date(timeIntervalSinceNow: -60)
+        m.autoSaveMode = .onFocusLost
+        m.autoSaveAll()
+        if case .failed = savedTab.saveStatus { check(true, "конфликт автосохранения виден в статусе") } else { check(false, "конфликт автосохранения виден в статусе") }
+        m.autoSaveMode = .off
 
         let binary = work.appendingPathComponent("bin.dat")
         try! Data([0, 1, 2, 0]).write(to: binary)

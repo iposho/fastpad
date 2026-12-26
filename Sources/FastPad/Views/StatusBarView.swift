@@ -66,6 +66,8 @@ struct StatusBarView: View {
 
             validationBadge
 
+            saveStatusBadge
+
             if let error = session.persistenceError {
                 Label(L10n.tr("Session is not being saved", "Сессия не сохраняется"), systemImage: "exclamationmark.octagon.fill")
                     .font(.system(size: 11, weight: .medium))
@@ -126,6 +128,44 @@ struct StatusBarView: View {
 
     private func spacesText(_ width: Int) -> String {
         L10n.tr("\(width) spaces", "\(width) \(L10n.plural(width, "пробел", "пробела", "пробелов"))")
+    }
+
+    private static let saveTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    @ViewBuilder
+    private var saveStatusBadge: some View {
+        switch tab.saveStatus {
+        case .none:
+            EmptyView()
+
+        case .saving:
+            if session.showSaveStatus {
+                Text(L10n.tr("Saving…", "Сохраняется…"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.primary)
+            }
+
+        case .saved(let date):
+            if session.showSaveStatus {
+                let time = Self.saveTimeFormatter.string(from: date)
+                Text(L10n.tr("Saved at \(time)", "Сохранено в \(time)"))
+                    .font(.system(size: 11))
+                    .monospacedDigit()
+                    .foregroundColor(.secondary)
+            }
+
+        case .failed(let reason):
+            Text(L10n.tr("Not saved — \(reason)", "Не сохранилось — \(reason)"))
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(.red)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(reason)
+        }
     }
 
     @ViewBuilder
