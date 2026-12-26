@@ -27,6 +27,7 @@ To install, quit FastPad and copy `build/FastPad.app` to `/Applications`. The ap
 
 - User guide: [English](docs/help.en.md), [Russian](docs/help.ru.md). Also in the app under Help (`⌘?`).
 - [Development notes](docs/development.md): build and tests, project layout, where data lives, how saving works.
+- [Release guide](docs/release.md): branching flow, release checklist, current signing status.
 - [AGENTS.md](AGENTS.md): working rules for coding agents.
 
 ## License

@@ -6,7 +6,10 @@ Read first: `README.md` and `docs/development.md` (build, tests, how saving work
 
 ## Branches and pull requests
 
-- Branch from `main`, open the pull request into `main`. Do not merge and do not push to `main` directly.
+- `development` is the integration branch: branch feature/fix work from `development` and open pull requests into `development`.
+- `main` holds released states only: release PRs go from `development` into `main` (merge commit, not squash), followed by an annotated tag `vX.Y.Z` on `main`.
+- Hotfixes branch from `main` and open a PR into `main`; after merging, back-merge `main` into `development`.
+- Do not merge and do not push to `main` or `development` directly.
 - The repository is public: no keys, tokens, email addresses or personal paths in code, tests, commits or comments.
 
 ## Build and checks

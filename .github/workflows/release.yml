@@ -1,0 +1,169 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to rebuild (e.g. v0.3.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate tag and Info.plist versions
+        id: meta
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-([0-9A-Za-z.-]+))?$ ]]; then
+            echo "Invalid tag format: $TAG (expected vX.Y.Z or vX.Y.Z-prerelease)"
+            exit 1
+          fi
+          VERSION="${BASH_REMATCH[1]}"
+          PRERELEASE_SUFFIX="${BASH_REMATCH[3]:-}"
+          IS_PRERELEASE="false"
+          CHANNEL="stable"
+          if [[ -n "$PRERELEASE_SUFFIX" ]]; then
+            IS_PRERELEASE="true"
+            CHANNEL="prerelease"
+          fi
+
+          # Stable releases must be tagged on main.
+          if [[ "$IS_PRERELEASE" == "false" ]]; then
+            git fetch origin main --depth=100 || git fetch origin main
+            if ! git merge-base --is-ancestor HEAD origin/main; then
+              echo "Error: stable tag $TAG is not on origin/main."
+              exit 1
+            fi
+          fi
+
+          PLIST_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          BUILD_NUMBER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Resources/Info.plist)"
+          MIN_MACOS="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' Resources/Info.plist)"
+
+          if [[ "$PLIST_VERSION" != "$VERSION" ]]; then
+            echo "Error: tag version ($VERSION) does not match CFBundleShortVersionString ($PLIST_VERSION)."
+            exit 1
+          fi
+          if [[ ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "Error: CFBundleVersion must be an integer, got: $BUILD_NUMBER"
+            exit 1
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "min_macos=$MIN_MACOS" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+
+          echo "Release metadata: $TAG | version=$VERSION | build=$BUILD_NUMBER | minMacOS=$MIN_MACOS | channel=$CHANNEL"
+
+      - name: Run tests
+        run: scripts/test.sh
+        env:
+          FASTPAD_SESSION_DIR: ${{ runner.temp }}/fastpad-session
+
+      # TODO: Enable Apple Developer ID signing and notarization once secrets are added:
+      #   APPLE_CERTIFICATE_P12, APPLE_CERTIFICATE_PASSWORD, APPLE_TEAM_ID,
+      #   APP_STORE_CONNECT_API_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_API_KEY_P8
+      # See docs/release.md for the exact signing, notarytool, and stapler order.
+      - name: Build universal app (ad-hoc signed)
+        run: UNIVERSAL=1 scripts/build.sh
+
+      - name: Verify app bundle
+        run: |
+          ARCHS="$(lipo -archs build/FastPad.app/Contents/MacOS/FastPad)"
+          echo "Built architectures: $ARCHS"
+          echo "$ARCHS" | grep -qw arm64
+          echo "$ARCHS" | grep -qw x86_64
+          codesign --verify --deep --strict build/FastPad.app
+
+      - name: Package zip, dmg, checksums, and update.json
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          BUILD: ${{ steps.meta.outputs.build }}
+          MIN_MACOS: ${{ steps.meta.outputs.min_macos }}
+          CHANNEL: ${{ steps.meta.outputs.channel }}
+          REPO: ${{ github.repository }}
+        run: |
+          DIST="dist"
+          rm -rf "$DIST"
+          mkdir -p "$DIST"
+
+          ZIP_NAME="FastPad-${VERSION}.zip"
+          DMG_NAME="FastPad-${VERSION}.dmg"
+
+          # TODO (notarization): submit temporary zip to notarytool, run
+          # `xcrun stapler staple build/FastPad.app`, and only THEN pack the final zip.
+          ditto -c -k --sequesterRsrc --keepParent build/FastPad.app "$DIST/$ZIP_NAME"
+
+          # Build DMG with Applications symlink for drag-and-drop install.
+          DMG_STAGE="$(mktemp -d)"
+          cp -R build/FastPad.app "$DMG_STAGE/"
+          ln -s /Applications "$DMG_STAGE/Applications"
+          hdiutil create -volname "FastPad" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DIST/$DMG_NAME"
+          rm -rf "$DMG_STAGE"
+          # TODO (notarization): sign "$DIST/$DMG_NAME", submit to notarytool, then staple the DMG.
+
+          (cd "$DIST" && shasum -a 256 "$ZIP_NAME" "$DMG_NAME" > SHA256SUMS)
+
+          ZIP_SHA="$(shasum -a 256 "$DIST/$ZIP_NAME" | awk '{print $1}')"
+          PUBLISHED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          REPO_URL="https://github.com/${REPO}"
+
+          cat > "$DIST/update.json" <<EOF
+          {
+            "schema": 1,
+            "version": "${VERSION}",
+            "build": ${BUILD},
+            "minMacOS": "${MIN_MACOS}",
+            "downloadURL": "${REPO_URL}/releases/download/${TAG}/${DMG_NAME}",
+            "sha256": "${ZIP_SHA}",
+            "notesURL": "${REPO_URL}/releases/tag/${TAG}",
+            "publishedAt": "${PUBLISHED_AT}",
+            "channel": "${CHANNEL}"
+          }
+          EOF
+
+          ls -lh "$DIST"
+          cat "$DIST/SHA256SUMS"
+          cat "$DIST/update.json"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
+        run: |
+          ASSETS=(dist/*.zip dist/*.dmg dist/SHA256SUMS dist/update.json)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+          else
+            ARGS=("$TAG" "${ASSETS[@]}" --title "FastPad ${TAG}" --generate-notes)
+            if [[ "$IS_PRERELEASE" == "true" ]]; then
+              ARGS+=(--prerelease)
+            fi
+            gh release create "${ARGS[@]}"
+          fi

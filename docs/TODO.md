@@ -42,8 +42,8 @@ Ideas for where FastPad could go, most valuable first within each section. Check
 
 ## Distribution
 
-- [ ] Signed and notarized releases.
-- [ ] GitHub Actions: tests on pull requests, a build attached to each release.
+- [ ] Signed and notarized releases (pending Apple Developer Program secrets; releases are currently ad-hoc signed).
+- [x] GitHub Actions: tests on pull requests and push to `development`/`main`, build attached to each release.
 - [ ] Update check.
 
 ## More ideas

@@ -36,7 +36,7 @@ Sources/FastPad/
 │   └── SyntaxHighlighter.swift  # Highlights the visible range
 └── Views/                       # Editor, tabs, toolbar, status bar, settings, previews, help
 Resources/                       # Info.plist, app icon, hero image
-docs/                            # help.en.md and help.ru.md (bundled into the app), development.md
+docs/                            # help.en.md and help.ru.md (bundled into the app), development.md, release.md
 scripts/                         # build.sh, test.sh, sdk.sh, hero.swift
 Tests/main.swift                 # Scenario tests
 ```
