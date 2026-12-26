@@ -204,11 +204,11 @@ struct YAMLParser {
         }
     }
 
-    private mutating func continueFlow(_ text: inout Substring) throws {
+    private mutating func continueFlow(_ text: inout Substring, openedAt: Int) throws {
         text.trimSpaces()
         while text.isEmpty || text.first == "#" {
             guard index < lines.count, !marker("---"), !marker("...") else {
-                throw error(L10n.tr("Unclosed collection", "Не закрыта коллекция"))
+                throw Failure(message: L10n.tr("Unclosed collection", "Не закрыта коллекция"), line: openedAt)
             }
             text = content
             index += 1
@@ -225,17 +225,18 @@ struct YAMLParser {
             throw error(L10n.tr("Expected value", "Ожидалось значение"))
         }
         if first == "[" || first == "{" {
+            let openedAt = index
             let end: Character = text.removeFirst() == "[" ? "]" : "}"
-            try continueFlow(&text)
+            try continueFlow(&text, openedAt: openedAt)
             while text.first != end {
                 try value(&text, depth: depth + 1, flow: true)
-                try continueFlow(&text)
+                try continueFlow(&text, openedAt: openedAt)
                 if text.first == ":" {
                     text.removeFirst()
-                    try continueFlow(&text)
+                    try continueFlow(&text, openedAt: openedAt)
                     if text.first != "," && text.first != end {
                         try value(&text, depth: depth + 1, flow: true)
-                        try continueFlow(&text)
+                        try continueFlow(&text, openedAt: openedAt)
                     }
                 }
                 if text.first == end { break }
@@ -243,7 +244,7 @@ struct YAMLParser {
                     throw error(L10n.tr("Expected comma or closing bracket", "Ожидалась запятая или закрывающая скобка"))
                 }
                 text.removeFirst()
-                try continueFlow(&text)
+                try continueFlow(&text, openedAt: openedAt)
             }
             text.removeFirst()
         } else if first == "'" || first == "\"" {
@@ -277,11 +278,12 @@ struct YAMLParser {
     }
 
     private mutating func quoted(_ text: inout Substring) throws {
+        let openedAt = index
         let quote = text.removeFirst()
         while true {
             if text.isEmpty {
                 guard index < lines.count, !marker("---"), !marker("...") else {
-                    throw error(L10n.tr("Unclosed quote", "Не закрыта кавычка"))
+                    throw Failure(message: L10n.tr("Unclosed quote", "Не закрыта кавычка"), line: openedAt)
                 }
                 text = lines[index]
                 index += 1

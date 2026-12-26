@@ -296,9 +296,9 @@ struct FastPadApp: App {
                 }
                 .keyboardShortcut("o", modifiers: .command)
 
-                Menu("Open Recent") {
+                Menu(L10n.tr("Open Recent", "Недавние файлы")) {
                     if session.recentFiles.isEmpty {
-                        Text("No Recent Files")
+                        Text(L10n.tr("No Recent Files", "Нет недавних файлов"))
                     } else {
                         ForEach(session.recentFiles, id: \.self) { url in
                             Button(url.lastPathComponent) {
@@ -306,7 +306,7 @@ struct FastPadApp: App {
                             }
                         }
                         Divider()
-                        Button("Clear Menu") {
+                        Button(L10n.tr("Clear Menu", "Очистить список")) {
                             session.clearRecentFiles()
                         }
                     }
@@ -314,7 +314,7 @@ struct FastPadApp: App {
 
                 Divider()
 
-                Button("Quick Open…") {
+                Button(L10n.tr("Quick Open…", "Быстрый переход…")) {
                     session.showSearchAll = false
                     session.showQuickOpen.toggle()
                 }
@@ -348,7 +348,7 @@ struct FastPadApp: App {
                 }
                 .keyboardShortcut("f", modifiers: .command)
 
-                Button("Find in All Tabs…") {
+                Button(L10n.tr("Find in All Tabs…", "Найти во всех вкладках…")) {
                     session.showQuickOpen = false
                     session.showSearchAll.toggle()
                 }
@@ -392,9 +392,8 @@ struct FastPadApp: App {
 
                 Divider()
 
-                Button(L10n.tr("Word Wrap", "Перенос строк")) {
-                    session.wordWrap.toggle()
-                }
+                Toggle(L10n.tr("Line Numbers", "Номера строк"), isOn: $session.lineNumbers)
+                Toggle(L10n.tr("Word Wrap", "Перенос строк"), isOn: $session.wordWrap)
 
                 Divider()
 

@@ -238,6 +238,7 @@ struct SessionManifest: Codable {
     var recentlyClosed: [TabMetadata] = []
     var recentFiles: [URL] = []
     var wordWrap: Bool = true
+    var lineNumbers: Bool = true
     var trimTrailingWhitespaceOnSave: Bool = false
 
     init(
@@ -255,6 +256,7 @@ struct SessionManifest: Codable {
         recentlyClosed: [TabMetadata] = [],
         recentFiles: [URL] = [],
         wordWrap: Bool = true,
+        lineNumbers: Bool = true,
         trimTrailingWhitespaceOnSave: Bool = false
     ) {
         self.version = version
@@ -271,6 +273,7 @@ struct SessionManifest: Codable {
         self.recentlyClosed = recentlyClosed
         self.recentFiles = recentFiles
         self.wordWrap = wordWrap
+        self.lineNumbers = lineNumbers
         self.trimTrailingWhitespaceOnSave = trimTrailingWhitespaceOnSave
     }
 
@@ -294,6 +297,7 @@ struct SessionManifest: Codable {
         recentlyClosed = try container.decodeIfPresent([TabMetadata].self, forKey: .recentlyClosed) ?? []
         recentFiles = try container.decodeIfPresent([URL].self, forKey: .recentFiles) ?? []
         wordWrap = try container.decodeIfPresent(Bool.self, forKey: .wordWrap) ?? true
+        lineNumbers = try container.decodeIfPresent(Bool.self, forKey: .lineNumbers) ?? true
         trimTrailingWhitespaceOnSave = try container.decodeIfPresent(Bool.self, forKey: .trimTrailingWhitespaceOnSave) ?? false
     }
 }

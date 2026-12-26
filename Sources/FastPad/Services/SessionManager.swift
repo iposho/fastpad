@@ -57,6 +57,9 @@ final class SessionManager: ObservableObject {
     @Published var wordWrap: Bool = true {
         didSet { scheduleSave() }
     }
+    @Published var lineNumbers: Bool = true {
+        didSet { scheduleSave() }
+    }
     @Published var trimTrailingWhitespaceOnSave: Bool = false {
         didSet { scheduleSave() }
     }
@@ -78,7 +81,10 @@ final class SessionManager: ObservableObject {
     /// Недавно закрытые вкладки, новые в конце. Тексты лежат в closed/<UUID>.txt и переживают перезапуск.
     @Published private(set) var recentlyClosed: [TabMetadata] = []
     @Published var language: String = "system" {
-        didSet { scheduleSave() }
+        didSet {
+            L10n.applyToSystemUI(language)
+            scheduleSave()
+        }
     }
     @Published var syntaxEnabled: Bool = true {
         didSet { scheduleSave() }
@@ -165,6 +171,7 @@ final class SessionManager: ObservableObject {
             }
             recentFiles = manifest.recentFiles
             wordWrap = manifest.wordWrap
+            lineNumbers = manifest.lineNumbers
             trimTrailingWhitespaceOnSave = manifest.trimTrailingWhitespaceOnSave
         }
 
@@ -446,6 +453,7 @@ final class SessionManager: ObservableObject {
             recentlyClosed: recentlyClosed,
             recentFiles: recentFiles,
             wordWrap: wordWrap,
+            lineNumbers: lineNumbers,
             trimTrailingWhitespaceOnSave: trimTrailingWhitespaceOnSave
         )
 

@@ -21,13 +21,15 @@ struct TabBarView: View {
                     .padding(.horizontal, 2)
                 }
                 .frame(minWidth: 120, maxWidth: .infinity)
-                .onChange(of: session.activeTabID) { id in
-                    guard let id else { return }
-                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
-                }
-                .onAppear {
-                    if let id = session.activeTabID { proxy.scrollTo(id) }
-                }
+                .onChange(of: session.activeTabID) { _ in revealActiveTab(proxy) }
+                // Тулбар меняет ширину ленты уже после появления вкладок: прокрутку надо посчитать заново.
+                .onChange(of: session.tabs.count) { _ in revealActiveTab(proxy) }
+                .background(
+                    GeometryReader { geometry in
+                        Color.clear.onChange(of: geometry.size.width) { _ in revealActiveTab(proxy) }
+                    }
+                )
+                .onAppear { revealActiveTab(proxy) }
             }
 
             Button {
@@ -43,6 +45,15 @@ struct TabBarView: View {
             .help(L10n.tr("New Tab (⌘T)", "Новая вкладка (⌘T)"))
 
             overflowMenu
+        }
+    }
+
+    /// Отматывает к началу и сдвигает ровно настолько, чтобы активная вкладка была видна.
+    private func revealActiveTab(_ proxy: ScrollViewProxy) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            guard let first = session.tabs.first?.id, let active = session.activeTabID else { return }
+            proxy.scrollTo(first, anchor: .leading)
+            proxy.scrollTo(active)
         }
     }
 

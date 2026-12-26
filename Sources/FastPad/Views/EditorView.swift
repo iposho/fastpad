@@ -616,6 +616,7 @@ struct EditorView: NSViewRepresentable {
     let tabWidth: Int
     let useSpacesForTab: Bool
     let wordWrap: Bool
+    let lineNumbers: Bool
     let syntaxEnabled: Bool
     let onContentChanged: () -> Void
     let onCursorChanged: (NSRange) -> Void
@@ -655,6 +656,7 @@ struct EditorView: NSViewRepresentable {
             coordinator.observeScrolling(of: scrollView)
         }
         applyWordWrap(to: scrollView, textView: textView)
+        if scrollView.rulersVisible != lineNumbers { scrollView.rulersVisible = lineNumbers }
 
         let highlightFormat = syntaxEnabled ? tab.format : .plainText
         var needsHighlight = swapped || textView.highlightedFormat != highlightFormat
