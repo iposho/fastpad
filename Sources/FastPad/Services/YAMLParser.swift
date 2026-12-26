@@ -13,14 +13,17 @@ struct YAMLParser {
 
     static func validate(_ source: String) -> ValidationStatus {
         guard source.contains(where: { !$0.isWhitespace }) else { return .none }
-        var parser = YAMLParser(lines: source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline))
+        let normalized = source
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        var parser = YAMLParser(lines: normalized.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline))
         do {
             try parser.stream()
-            return .valid("YAML OK")
+            return .valid(L10n.tr("YAML OK", "YAML в порядке"))
         } catch let failure as Failure {
             return .invalid(message: failure.message, line: failure.line)
         } catch {
-            return .invalid(message: "Invalid YAML", line: nil)
+            return .invalid(message: L10n.tr("Invalid YAML", "Некорректный YAML"), line: nil)
         }
     }
 
@@ -66,7 +69,10 @@ struct YAMLParser {
                 skip()
             }
             if index < lines.count && !marker("---") {
-                throw Failure(message: "Unexpected content or indentation", line: index + 1)
+                throw Failure(
+                    message: L10n.tr("Unexpected content or indentation", "Неожиданное содержимое или отступ"),
+                    line: index + 1
+                )
             }
         }
     }
@@ -98,7 +104,9 @@ struct YAMLParser {
     }
 
     private mutating func block(depth: Int, compact: Substring? = nil, column: Int? = nil) throws {
-        guard depth < 100 else { throw error("Nesting limit exceeded") }
+        guard depth < 100 else {
+            throw error(L10n.tr("Nesting limit exceeded", "Превышен предел вложенности"))
+        }
         guard index < lines.count, !marker("---"), !marker("...") else { return }
         let level = column ?? indent
         var initial = compact
@@ -108,9 +116,13 @@ struct YAMLParser {
             var text = initial ?? content
             initial = nil
             index += 1
-            guard text.first != "\t" else { throw error("Tab in indentation") }
+            guard text.first != "\t" else {
+                throw error(L10n.tr("Tab in indentation", "Табуляция в отступе"))
+            }
             let list = sequence(text)
-            if let kind, kind != list { throw error("Mixed sequence and mapping") }
+            if let kind, kind != list {
+                throw error(L10n.tr("Mixed sequence and mapping", "Смешаны список и словарь"))
+            }
             if list {
                 text.removeFirst()
                 text.trimSpaces()
@@ -125,10 +137,12 @@ struct YAMLParser {
                 }
             } else if let colon = separator(text) {
                 let key = text[..<colon].trimmingCharacters(in: .whitespaces)
-                guard keys.insert(key).inserted else { throw error("Duplicate key") }
+                guard keys.insert(key).inserted else {
+                    throw error(L10n.tr("Duplicate key", "Повторяющийся ключ"))
+                }
                 text = text[text.index(after: colon)...]
             } else if kind != nil {
-                throw error("Expected a mapping key followed by ':'")
+                throw error(L10n.tr("Expected a mapping key followed by ':'", "Ожидался ключ словаря с ':'"))
             } else {
                 try node(&text, parent: level, depth: depth)
                 skip()
@@ -152,7 +166,7 @@ struct YAMLParser {
             text.removeFirst()
             let flags = text.prefix { !$0.isWhitespace }
             guard flags.range(of: #"^([1-9][+-]?|[+-][1-9]?)?$"#, options: .regularExpression) != nil || flags.isEmpty else {
-                throw error("Invalid block scalar header")
+                throw error(L10n.tr("Invalid block scalar header", "Неверный заголовок блочной строки"))
             }
             text.removeFirst(flags.count)
             try finish(&text)
@@ -160,7 +174,9 @@ struct YAMLParser {
                 index += 1
             }
         } else {
-            guard !sequence(text) else { throw error("Unexpected sequence") }
+            guard !sequence(text) else {
+                throw error(L10n.tr("Unexpected sequence", "Неожиданный список"))
+            }
             try value(&text, depth: depth, flow: false)
             try finish(&text)
         }
@@ -168,7 +184,9 @@ struct YAMLParser {
 
     private func finish(_ text: inout Substring) throws {
         text.trimSpaces()
-        guard text.isEmpty || text.first == "#" else { throw error("Unexpected text after value") }
+        guard text.isEmpty || text.first == "#" else {
+            throw error(L10n.tr("Unexpected text after value", "Лишний текст после значения"))
+        }
     }
 
     private mutating func properties(_ text: inout Substring) throws {
@@ -176,7 +194,9 @@ struct YAMLParser {
             let anchor = text.removeFirst() == "&"
             let name = text.prefix { !$0.isWhitespace && !"[]{},".contains($0) }
             if anchor {
-                guard !name.isEmpty else { throw error("Expected anchor name") }
+                guard !name.isEmpty else {
+                    throw error(L10n.tr("Expected anchor name", "Ожидалось имя якоря"))
+                }
                 anchors.insert(String(name))
             }
             text.removeFirst(name.count)
@@ -187,7 +207,9 @@ struct YAMLParser {
     private mutating func continueFlow(_ text: inout Substring) throws {
         text.trimSpaces()
         while text.isEmpty || text.first == "#" {
-            guard index < lines.count, !marker("---"), !marker("...") else { throw error("Unclosed collection") }
+            guard index < lines.count, !marker("---"), !marker("...") else {
+                throw error(L10n.tr("Unclosed collection", "Не закрыта коллекция"))
+            }
             text = content
             index += 1
             text.trimSpaces()
@@ -195,9 +217,13 @@ struct YAMLParser {
     }
 
     private mutating func value(_ text: inout Substring, depth: Int, flow: Bool) throws {
-        guard depth < 100 else { throw error("Nesting limit exceeded") }
+        guard depth < 100 else {
+            throw error(L10n.tr("Nesting limit exceeded", "Превышен предел вложенности"))
+        }
         try properties(&text)
-        guard let first = text.first else { throw error("Expected value") }
+        guard let first = text.first else {
+            throw error(L10n.tr("Expected value", "Ожидалось значение"))
+        }
         if first == "[" || first == "{" {
             let end: Character = text.removeFirst() == "[" ? "]" : "}"
             try continueFlow(&text)
@@ -213,7 +239,9 @@ struct YAMLParser {
                     }
                 }
                 if text.first == end { break }
-                guard text.first == "," else { throw error("Expected comma or closing bracket") }
+                guard text.first == "," else {
+                    throw error(L10n.tr("Expected comma or closing bracket", "Ожидалась запятая или закрывающая скобка"))
+                }
                 text.removeFirst()
                 try continueFlow(&text)
             }
@@ -221,7 +249,9 @@ struct YAMLParser {
         } else if first == "'" || first == "\"" {
             try quoted(&text)
         } else {
-            guard !",]}@".contains(first), first != "\u{60}" else { throw error("Unexpected token") }
+            guard !",]}@".contains(first), first != "\u{60}" else {
+                throw error(L10n.tr("Unexpected token", "Неожиданный символ"))
+            }
             let start = text.startIndex
             var space = true
             while let ch = text.first {
@@ -234,10 +264,14 @@ struct YAMLParser {
                 space = ch.isWhitespace
                 text.removeFirst()
             }
-            guard text.startIndex != start else { throw error("Expected value") }
+            guard text.startIndex != start else {
+                throw error(L10n.tr("Expected value", "Ожидалось значение"))
+            }
             if first == "*" {
                 let name = text.base[start..<text.startIndex].dropFirst().trimmingCharacters(in: .whitespaces)
-                guard anchors.contains(name) else { throw error("Unknown alias") }
+                guard anchors.contains(name) else {
+                    throw error(L10n.tr("Unknown alias", "Неизвестная ссылка"))
+                }
             }
         }
     }
@@ -246,7 +280,9 @@ struct YAMLParser {
         let quote = text.removeFirst()
         while true {
             if text.isEmpty {
-                guard index < lines.count, !marker("---"), !marker("...") else { throw error("Unclosed quote") }
+                guard index < lines.count, !marker("---"), !marker("...") else {
+                    throw error(L10n.tr("Unclosed quote", "Не закрыта кавычка"))
+                }
                 text = lines[index]
                 index += 1
                 continue
@@ -259,11 +295,11 @@ struct YAMLParser {
                 let escape = text.removeFirst()
                 if let digits = ["x": 2, "u": 4, "U": 8][String(escape)] {
                     guard text.prefix(digits).count == digits, text.prefix(digits).allSatisfy(\.isHexDigit) else {
-                        throw error("Invalid hexadecimal escape")
+                        throw error(L10n.tr("Invalid hexadecimal escape", "Неверная шестнадцатеричная последовательность"))
                     }
                     text.removeFirst(digits)
                 } else if !"0abtnvfre \"/\\N_LP".contains(escape) {
-                    throw error("Invalid escape")
+                    throw error(L10n.tr("Invalid escape", "Неверная escape-последовательность"))
                 }
             }
         }

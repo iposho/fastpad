@@ -29,9 +29,9 @@ private struct CSVGrid: View {
             .background(Color(nsColor: .textBackgroundColor))
         } else {
             HStack {
-                TextField("Filter rows", text: $filter)
+                TextField(L10n.tr("Filter rows", "Фильтр строк"), text: $filter)
                 Text("\(rows.count) / \(table.rows.count - 1)").foregroundStyle(.secondary)
-                Button("Reset") {
+                Button(L10n.tr("Reset", "Сбросить")) {
                     column = nil
                     filter = ""
                 }.disabled(filter.isEmpty && column == nil)
@@ -79,7 +79,7 @@ private struct CSVGrid: View {
                             column = col
                         } label: {
                             HStack {
-                                Text(value.isEmpty ? "Column \(col + 1)" : value)
+                                Text(value.isEmpty ? L10n.tr("Column \(col + 1)", "Столбец \(col + 1)") : value)
                                 Spacer()
                                 Image(systemName: column == col ? (ascending ? "chevron.up" : "chevron.down") : "chevron.up.chevron.down")
                             }.contentShape(Rectangle())

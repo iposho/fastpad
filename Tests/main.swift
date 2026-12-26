@@ -209,10 +209,10 @@ MainActor.assumeIsolated {
         more: [
           1, 2]
         """
-        check(YAMLParser.validate(yaml) == .valid("YAML OK"), "YAML: вложенные коллекции, блоки, ссылки и документы")
-        for bad in ["a: [1, 2}", "a: b: c", "a: [1,,2]", "a: *missing", "a: {x: 1", "a: \"bad\\q\"", "a: 1\na: 2", "a:\n\tb: c"] {
+        check(YAMLParser.validate(yaml) == .valid(L10n.tr("YAML OK", "YAML в порядке")), "YAML: вложенные коллекции, блоки, ссылки и документы")
+        for bad in ["a: [1, 2}", "a: b: c", "a: [1,,2]", "a: *missing", "a: {x: 1", "a: \"bad\\q\"", "a: 1\na: 2", "a: 1\r\na: 2", "a:\n\tb: c"] {
             if case .invalid(_, let line) = YAMLParser.validate(bad) {
-                check(line == (bad.contains("\n") ? 2 : 1), "YAML: строка ошибки")
+                check(line == (bad.contains(where: \.isNewline) ? 2 : 1), "YAML: строка ошибки")
             } else { check(false, "YAML: пропущена ошибка") }
         }
         let csv = CSVParser.parse("name;id\r\n\"a;b\";10\r\nA;2\r\nother")
