@@ -37,6 +37,31 @@ enum DocumentFormat: String, Codable, CaseIterable, Identifiable {
         self == .markdown || self == .csv
     }
 
+    /// Форматы в списке «Сохранить как»: Markdown, Plain Text, Log, плюс формат вкладки, если это JSON, YAML или CSV.
+    static func saveChoices(current: DocumentFormat) -> [DocumentFormat] {
+        var list: [DocumentFormat] = [.markdown, .plainText, .log]
+        if !list.contains(current) { list.append(current) }
+        return list
+    }
+
+    private static let knownExtensions: Set<String> =
+        ["md", "markdown", "mdown", "txt", "text", "json", "geojson", "yml", "yaml", "log", "csv", "tsv"]
+
+    /// Меняет известное расширение на расширение формата. Чужое расширение не трогает, а дописывает.
+    func applyingExtension(to name: String) -> String {
+        let ext = (name as NSString).pathExtension
+        if ext.isEmpty { return name.hasSuffix(".") ? name + fileExtension : "\(name).\(fileExtension)" }
+        guard Self.knownExtensions.contains(ext.lowercased()) else { return "\(name).\(fileExtension)" }
+        return ((name as NSString).deletingPathExtension) + "." + fileExtension
+    }
+
+    /// Итог диалога: расширение, набранное вручную, главнее списка; без расширения берётся выбранный формат.
+    static func resolveSave(url: URL, selected: DocumentFormat) -> (url: URL, format: DocumentFormat) {
+        let ext = url.pathExtension.lowercased()
+        if ext.isEmpty { return (url.appendingPathExtension(selected.fileExtension), selected) }
+        return (url, knownExtensions.contains(ext) ? detect(from: url) : selected)
+    }
+
     static func detect(from url: URL) -> DocumentFormat {
         switch url.pathExtension.lowercased() {
         case "md", "markdown", "mdown": return .markdown

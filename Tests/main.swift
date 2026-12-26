@@ -312,6 +312,24 @@ MainActor.assumeIsolated {
         type(t, "emoji 🙂"); m.confirmConvertToUTF8 = { _ in false }
         check(!m.save(t), "без согласия в UTF-8 не переводит")
 
+        let saved = work.appendingPathComponent("saveas")
+        try! FileManager.default.createDirectory(at: saved, withIntermediateDirectories: true)
+        check(DocumentFormat.saveChoices(current: .plainText) == [.markdown, .plainText, .log]
+              && DocumentFormat.saveChoices(current: .csv).contains(.csv), "Сохранить как: список форматов")
+        check(DocumentFormat.markdown.applyingExtension(to: "a.txt") == "a.md"
+              && DocumentFormat.log.applyingExtension(to: "a.md") == "a.log"
+              && DocumentFormat.log.applyingExtension(to: "a.log") == "a.log"
+              && DocumentFormat.markdown.applyingExtension(to: "Untitled") == "Untitled.md"
+              && DocumentFormat.markdown.applyingExtension(to: "v1.2") == "v1.2.md", "выбор формата меняет расширение в имени")
+        type(t, russian)
+        m.saveAs(t, to: saved.appendingPathComponent("n.txt"), selected: .markdown)
+        check(t.format == .plainText && t.title == "n.txt", "набранное вручную расширение не затирается")
+        m.saveAs(t, to: saved.appendingPathComponent("n2"), selected: .markdown)
+        check(t.format == .markdown && t.title == "n2.md" && t.fileURL?.lastPathComponent == "n2.md", "без расширения берётся выбранный формат, без удвоения")
+        check((try! Data(contentsOf: saved.appendingPathComponent("n2.md"))) == russian.data(using: .windowsCP1251)!, "Сохранить как: кодировка сохраняется")
+        m.saveAs(t, to: saved.appendingPathComponent("l.log"), selected: .log)
+        check(t.format == .log && t.title == "l.log", "после сохранения формат вкладки по расширению")
+
         let bom = work.appendingPathComponent("bom.txt")
         let bytes = Data([0xEF, 0xBB, 0xBF]) + Data("a".utf8)
         try! bytes.write(to: bom)

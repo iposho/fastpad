@@ -27,6 +27,8 @@ A closed tab is not gone for good: ⇧⌘T brings back the last one, and Tabs > 
 
 ⌘S writes the tab to its file, ⇧⌘S writes to a new file. A dot on a tab means the edits are in the session but not yet in the file.
 
+The Save As panel has a Format list: Markdown (.md), Plain Text (.txt) and Log (.log); a JSON, YAML or CSV tab keeps its own format in the list too. The tab's format is selected first. Picking another one changes the extension in the file name at once. An extension you type yourself is kept and never doubled: the tab's format, highlighting and preview then follow that extension. The file's encoding stays as it was.
+
 Auto save to files is set in Settings, on the General tab:
 
 - Off. This is the default.

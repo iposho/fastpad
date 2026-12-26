@@ -933,18 +933,27 @@ final class SessionManager: ObservableObject {
     @discardableResult
     private func saveAs(_ tab: TabDocument) -> Bool {
         let panel = NSSavePanel()
-        let baseName = tab.title.contains(".") ? tab.title : "\(tab.title).\(tab.format.fileExtension)"
-        panel.nameFieldStringValue = baseName
+        let choices = DocumentFormat.saveChoices(current: tab.format)
+        panel.nameFieldStringValue = tab.title.contains(".") ? tab.title : "\(tab.title).\(tab.format.fileExtension)"
         panel.canCreateDirectories = true
 
+        let picker = SaveFormatPicker(panel: panel, choices: choices, selected: tab.format)
+        panel.accessoryView = picker.view
+
         guard panel.runModal() == .OK, let url = panel.url else { return false }
+        return saveAs(tab, to: url, selected: picker.selected)
+    }
+
+    @discardableResult
+    func saveAs(_ tab: TabDocument, to chosen: URL, selected: DocumentFormat) -> Bool {
+        let (url, format) = DocumentFormat.resolveSave(url: chosen, selected: selected)
         if TextFile.encode(tab.content, as: tab.encoding) == nil { tab.encoding = .utf8 }
         do {
             try write(tab, to: url)
             tab.fileURL = url
             tab.fileModifiedAt = modificationDate(of: url)
             tab.title = url.lastPathComponent
-            tab.format = DocumentFormat.detect(from: url)
+            setFormat(format, for: tab)
             revalidate(tab)
             recordRecentFile(url)
             dirtyBufferIDs.insert(tab.id)
@@ -974,5 +983,36 @@ final class SessionManager: ObservableObject {
             revalidate(tab)
             NSSound.beep()
         }
+    }
+}
+
+/// Выпадающий список форматов в панели сохранения; выбор сразу меняет расширение в имени.
+@MainActor
+final class SaveFormatPicker: NSObject {
+    let view = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 36))
+    private let popup = NSPopUpButton(frame: NSRect(x: 90, y: 6, width: 200, height: 24), pullsDown: false)
+    private let choices: [DocumentFormat]
+    private weak var panel: NSSavePanel?
+
+    var selected: DocumentFormat { choices[max(0, popup.indexOfSelectedItem)] }
+
+    init(panel: NSSavePanel, choices: [DocumentFormat], selected: DocumentFormat) {
+        self.panel = panel
+        self.choices = choices
+        super.init()
+        let label = NSTextField(labelWithString: L10n.tr("Format:", "Формат:"))
+        label.frame = NSRect(x: 10, y: 9, width: 76, height: 18)
+        label.alignment = .right
+        popup.addItems(withTitles: choices.map { "\($0.displayName) (.\($0.fileExtension))" })
+        popup.selectItem(at: choices.firstIndex(of: selected) ?? 0)
+        popup.target = self
+        popup.action = #selector(changed)
+        view.addSubview(label)
+        view.addSubview(popup)
+    }
+
+    @objc private func changed() {
+        guard let panel else { return }
+        panel.nameFieldStringValue = selected.applyingExtension(to: panel.nameFieldStringValue)
     }
 }
