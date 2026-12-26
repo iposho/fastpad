@@ -129,7 +129,7 @@ jobs:
 
           (cd "$DIST" && shasum -a 256 "$ZIP_NAME" "$DMG_NAME" > SHA256SUMS)
 
-          ZIP_SHA="$(shasum -a 256 "$DIST/$ZIP_NAME" | awk '{print $1}')"
+          DMG_SHA="$(shasum -a 256 "$DIST/$DMG_NAME" | awk '{print $1}')"
           PUBLISHED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           REPO_URL="https://github.com/${REPO}"
 
@@ -140,7 +140,7 @@ jobs:
             "build": ${BUILD},
             "minMacOS": "${MIN_MACOS}",
             "downloadURL": "${REPO_URL}/releases/download/${TAG}/${DMG_NAME}",
-            "sha256": "${ZIP_SHA}",
+            "sha256": "${DMG_SHA}",
             "notesURL": "${REPO_URL}/releases/tag/${TAG}",
             "publishedAt": "${PUBLISHED_AT}",
             "channel": "${CHANNEL}"
