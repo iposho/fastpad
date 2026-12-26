@@ -1,8 +1,10 @@
 # TODO
 
-Ideas for where FastPad could go, most valuable first within each section. Checked items are in `main`.
+Checked items are done and in `main`. Unchecked items are the open backlog, most valuable first.
 
-## Next
+## Done
+
+### Core
 
 - [x] **Open files from Finder**: "Open With", double-click and dropping on the Dock icon.
 - [x] **Reopen closed tab** (`⇧⌘T`), with a short history of closed drafts so a wrong "Don't save" is not final.
@@ -10,7 +12,7 @@ Ideas for where FastPad could go, most valuable first within each section. Check
 - [x] **Keyboard tab switching**: `⌃Tab`, `⌘1`…`⌘9`.
 - [x] **Localize the whole interface** (English and Russian).
 
-## Editing
+### Editing
 
 - [x] Line numbers and current line highlight.
 - [x] Word wrap toggle.
@@ -20,35 +22,42 @@ Ideas for where FastPad could go, most valuable first within each section. Check
 - [x] Line ending indicator and conversion (LF / CRLF).
 - [x] Trim trailing whitespace on save (optional).
 
-## Finding things
+### Finding things
 
 - [x] Quick tab switcher (`⌘P`) by title and content.
 - [x] Search across all tabs.
 - [x] Recent files.
 
-## Formats
+### Formats
 
 - [x] Tables, task lists and images in the Markdown preview.
 - [x] Real YAML parsing instead of the indentation and quote check.
 - [x] Sort and filter in the CSV table.
 - [x] Syntax highlighting for shell, Swift, JavaScript and SQL.
 
-## Reliability
+### Reliability
 
 - [x] Flush to disk with `F_FULLFSYNC` so a power cut cannot lose a completed write.
 - [x] Do not convert the whole buffer on every keystroke in very large files.
 - [x] Make the 10 MB typing test independent of machine load.
+- [x] Fixed line height and line numbers aligned to the text baseline.
+- [x] Save status in the status bar, with a setting to hide it.
+- [x] CI: tests and build on every pull request (`.github/workflows/ci.yml`), required on `main`.
+
+## Backlog
+
+### Reliability
+
 - [ ] UI tests with real mouse clicks on tabs and in the font picker (switching and applying a font are covered, clicks are not).
 
-## Distribution
+### Distribution
 
 - [ ] Signed and notarized releases.
-- [ ] GitHub Actions: tests on pull requests, a build attached to each release.
+- [ ] A build attached to each GitHub release.
 - [ ] Update check.
 
-## More ideas
-
 ### Writing
+
 1. [ ] Auto-indent and automatic list continuation in Markdown.
 2. [ ] Auto-closing brackets and quotes (optional).
 3. [ ] Move, duplicate and delete lines from the keyboard.
@@ -61,6 +70,7 @@ Ideas for where FastPad could go, most valuable first within each section. Check
 10. [ ] Code folding for JSON and YAML.
 
 ### Text tools
+
 11. [ ] Base64, URL and HTML entity encode/decode of the selection.
 12. [ ] Regex find and replace with a preview of matches.
 13. [ ] Convert between JSON, YAML and CSV.
@@ -70,6 +80,7 @@ Ideas for where FastPad could go, most valuable first within each section. Check
 17. [ ] Statistics for the selection: words, characters, reading time.
 
 ### Workflow
+
 18. [ ] Command palette (`⇧⌘P`) for every action.
 19. [ ] Global hotkey that opens a new scratch note from any app.
 20. [ ] New tab from clipboard.
@@ -80,6 +91,7 @@ Ideas for where FastPad could go, most valuable first within each section. Check
 25. [ ] Multiple windows and split editor with two tabs.
 
 ### Files and output
+
 26. [ ] Follow mode for growing log files (like `tail -f`).
 27. [ ] Filter a log by level or pattern without changing the file.
 28. [ ] Export Markdown to HTML and PDF.

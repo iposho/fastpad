@@ -14,7 +14,7 @@ FastPad also has line numbers, word wrap, multiple cursors, LF/CRLF line endings
 
 ## Install and build
 
-Requirements: macOS 13.0 or later, and Xcode or the Swift Command Line Tools.
+Runs on macOS 13.0 or later. To build you need Xcode or the Swift Command Line Tools with the macOS 26 SDK.
 
 ```bash
 scripts/build.sh
@@ -26,7 +26,8 @@ To install, quit FastPad and copy `build/FastPad.app` to `/Applications`. The ap
 ## Documentation
 
 - User guide: [English](docs/help.en.md), [Russian](docs/help.ru.md). Also in the app under Help (`⌘?`).
-- [Development notes](docs/development.md): build and tests, project layout, where data lives, how saving works.
+- [Development notes](docs/development.md): architecture, build, tests and CI, where data lives, how saving works.
+- [TODO](docs/TODO.md): what is done and what is next.
 - [AGENTS.md](AGENTS.md): working rules for coding agents.
 
 ## License

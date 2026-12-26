@@ -7,6 +7,7 @@ Read first: `README.md` and `docs/development.md` (build, tests, how saving work
 ## Branches and pull requests
 
 - Branch from `main`, open the pull request into `main`. Do not merge and do not push to `main` directly.
+- CI (`.github/workflows/ci.yml`) runs the tests and the build on every pull request, and `main` requires it to pass. Do not wait for it; report the local results and the PR link.
 - The repository is public: no keys, tokens, email addresses or personal paths in code, tests, commits or comments.
 
 ## Build and checks
@@ -18,7 +19,7 @@ scripts/test.sh
 scripts/build.sh
 ```
 
-`swift build` may not work; that is known. Tests are scenarios in `Tests/main.swift`; XCTest is not needed.
+`swift build` may not work; that is known. Tests are scenarios in `Tests/main.swift`; XCTest is not needed. `scripts/test.sh` sets its own temporary `FASTPAD_SESSION_DIR`; set one yourself for manual runs.
 
 ## Constraints
 
@@ -26,7 +27,7 @@ scripts/build.sh
 - Do not install the app into `/Applications`. Do not quit or kill a running FastPad.
 - No external dependencies.
 - Never write document text, file names or paths to the app log.
-- Keep `docs/help.en.md` and `docs/help.ru.md` in the same section structure (a test checks it).
+- Keep `docs/help.en.md` and `docs/help.ru.md` in the same section structure (a test checks it). When behavior changes, update both help files and `docs/development.md`.
 - The license is PolyForm Noncommercial 1.0.0. Do not change it.
 
 ## Documentation
