@@ -53,6 +53,14 @@ FastPad opens UTF-8, UTF-16, Windows-1251, KOI8-R, CP866 and Windows-1252, and s
 
 If you see garbage instead of letters, pick another encoding in the status bar. This is available while the file has no unsaved edits.
 
+## Editor
+
+Line numbers are shown in the left gutter and the current line is highlighted. Word wrap can be switched in Settings on the «Редактор» (Editor) tab.
+
+Line endings are shown in the status bar and can be switched between LF and CRLF there. Saving can trim trailing spaces and tabs when «Обрезать пробелы в конце строк при сохранении» (Trim trailing whitespace on save) is enabled in Settings.
+
+⌘D selects the next occurrence of the selection (or the word under the cursor) and adds a cursor, as in Sublime Text. Typing, Backspace and Delete apply to all cursors; Esc returns to a single cursor.
+
 ## Formats
 
 Change the format in the bottom left corner.
@@ -74,6 +82,11 @@ Change the format in the bottom left corner.
 - ⌃Tab and ⌃⇧Tab: next and previous tab
 - ⌘1 to ⌘9: go to tab
 - ⌘F: find
+- ⌥⌘F: find and replace
+- ⌘L: go to line
+- ⌘D: select the next occurrence and add a cursor
+- Esc: leave multi-cursor mode
+- ⇧⌘J / ⌥⌘J: format / minify JSON
 - ⌘+, ⌘-, ⌘0: font size
 - ⌘,: settings
 - ⌘?: this help

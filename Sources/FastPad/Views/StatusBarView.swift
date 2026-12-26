@@ -44,6 +44,26 @@ struct StatusBarView: View {
                 .disabled(tab.isDirty)
             }
 
+            Menu {
+                ForEach(LineEnding.allCases) { ending in
+                    Button {
+                        session.setLineEnding(ending, for: tab)
+                    } label: {
+                        if ending == tab.lineEnding {
+                            Label(ending.displayName, systemImage: "checkmark")
+                        } else {
+                            Text(ending.displayName)
+                        }
+                    }
+                }
+            } label: {
+                Text(tab.lineEnding.displayName)
+                    .font(.system(size: 11, design: .monospaced))
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help(L10n.tr("Line endings", "Концы строк"))
+
             validationBadge
 
             if let error = session.persistenceError {

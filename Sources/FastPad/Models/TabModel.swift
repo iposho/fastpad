@@ -125,6 +125,33 @@ enum AppTheme: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum LineEnding: String, Codable, CaseIterable, Identifiable {
+    case lf = "LF"
+    case crlf = "CRLF"
+
+    var id: String { rawValue }
+    var displayName: String { rawValue }
+
+    /// Разбивает текст файла на строки и запоминает, какие в нём были концы строк.
+    static func detect(in text: String) -> (normalized: String, ending: LineEnding) {
+        let hasCR = text.utf8.withContiguousStorageIfAvailable { buffer -> Bool in
+            var index = 0
+            while index < buffer.count {
+                if buffer[index] == 0x0D { return true }
+                index += 1
+            }
+            return false
+        } ?? text.utf8.contains(0x0D)
+        guard hasCR, text.contains("\r\n") else { return (text, .lf) }
+        return (text.replacingOccurrences(of: "\r\n", with: "\n"), .crlf)
+    }
+
+    func apply(to text: String) -> String {
+        let normalized = text.contains("\r\n") ? text.replacingOccurrences(of: "\r\n", with: "\n") : text
+        return self == .crlf ? normalized.replacingOccurrences(of: "\n", with: "\r\n") : normalized
+    }
+}
+
 enum ValidationStatus: Equatable {
     case none
     case valid(String)
@@ -159,6 +186,7 @@ struct TabMetadata: Codable, Identifiable {
     var updatedAt: Date
     var fileModifiedAt: Date?
     var encoding: TextEncodingInfo?
+    var lineEnding: LineEnding?
 }
 
 struct SessionManifest: Codable {
@@ -175,6 +203,8 @@ struct SessionManifest: Codable {
     var autoSave: AutoSaveMode = .off
     var recentlyClosed: [TabMetadata] = []
     var recentFiles: [URL] = []
+    var wordWrap: Bool = true
+    var trimTrailingWhitespaceOnSave: Bool = false
 
     init(
         version: Int = 1,
@@ -189,7 +219,9 @@ struct SessionManifest: Codable {
         theme: AppTheme,
         autoSave: AutoSaveMode = .off,
         recentlyClosed: [TabMetadata] = [],
-        recentFiles: [URL] = []
+        recentFiles: [URL] = [],
+        wordWrap: Bool = true,
+        trimTrailingWhitespaceOnSave: Bool = false
     ) {
         self.version = version
         self.activeTabID = activeTabID
@@ -204,6 +236,8 @@ struct SessionManifest: Codable {
         self.autoSave = autoSave
         self.recentlyClosed = recentlyClosed
         self.recentFiles = recentFiles
+        self.wordWrap = wordWrap
+        self.trimTrailingWhitespaceOnSave = trimTrailingWhitespaceOnSave
     }
 
     init(from decoder: Decoder) throws {
@@ -221,6 +255,8 @@ struct SessionManifest: Codable {
         autoSave = try container.decodeIfPresent(AutoSaveMode.self, forKey: .autoSave) ?? .off
         recentlyClosed = try container.decodeIfPresent([TabMetadata].self, forKey: .recentlyClosed) ?? []
         recentFiles = try container.decodeIfPresent([URL].self, forKey: .recentFiles) ?? []
+        wordWrap = try container.decodeIfPresent(Bool.self, forKey: .wordWrap) ?? true
+        trimTrailingWhitespaceOnSave = try container.decodeIfPresent(Bool.self, forKey: .trimTrailingWhitespaceOnSave) ?? false
     }
 }
 
@@ -273,6 +309,7 @@ final class TabDocument: ObservableObject, Identifiable {
     /// Дата изменения файла на диске на момент последнего чтения или записи.
     var fileModifiedAt: Date?
     var encoding: TextEncodingInfo = .utf8
+    var lineEnding: LineEnding = .lf
     /// Растёт при каждом изменении текста: так редактор узнаёт о переменах, не сравнивая мегабайты.
     private(set) var revision = 0
     /// У каждой вкладки свои редактор и история отмены.
@@ -316,9 +353,20 @@ final class TabDocument: ObservableObject, Identifiable {
         if let cachedCounts { return cachedCounts }
         var lines = 1
         var scalars = 0
-        for byte in content.utf8 {
-            if byte == 0x0A { lines += 1 }
-            if byte & 0xC0 != 0x80 { scalars += 1 }
+        content.utf8.withContiguousStorageIfAvailable { buffer in
+            var index = 0
+            while index < buffer.count {
+                let byte = buffer[index]
+                if byte == 0x0A { lines += 1 }
+                if byte & 0xC0 != 0x80 { scalars += 1 }
+                index += 1
+            }
+        }
+        if lines == 1 && scalars == 0 && !content.utf8.isEmpty {
+            for byte in content.utf8 {
+                if byte == 0x0A { lines += 1 }
+                if byte & 0xC0 != 0x80 { scalars += 1 }
+            }
         }
         // Точный подсчёт графем на мегабайтах слишком дорог.
         let characters = content.utf8.count > 500_000 ? scalars : content.count
@@ -357,7 +405,8 @@ final class TabDocument: ObservableObject, Identifiable {
             isDirty: isDirty,
             updatedAt: updatedAt,
             fileModifiedAt: fileModifiedAt,
-            encoding: encoding
+            encoding: encoding,
+            lineEnding: lineEnding
         )
     }
 }

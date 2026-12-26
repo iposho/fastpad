@@ -196,6 +196,77 @@ MainActor.assumeIsolated {
         m.fontSize = 16
         let updatedEditor = editor()
         check(updatedEditor.font?.pointSize == 16 && EditorFont.resolve(name: targetFont, size: 16).familyName == EditorFont.resolve(name: m.fontName, size: 16).familyName, "выбор шрифта применяется к редактору")
+    case "features":
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: ContentView().environmentObject(m))
+        @MainActor func editor() -> FastPadTextView {
+            pump(0.3)
+            func find(_ v: NSView) -> FastPadTextView? {
+                (v as? FastPadTextView) ?? v.subviews.lazy.compactMap(find).first
+            }
+            return find(window.contentView!)!
+        }
+
+        let crlfFile = work.appendingPathComponent("crlf.txt")
+        try! Data("a\r\nb\r\n".utf8).write(to: crlfFile)
+        m.openFiles(urls: [crlfFile])
+        let crlf = m.activeTab!
+        check(crlf.content == "a\nb\n" && crlf.lineEnding == .crlf, "CRLF распознаётся и показывается")
+        type(crlf, crlf.content + "c")
+        m.save(crlf)
+        check((try! Data(contentsOf: crlfFile)) == Data("a\r\nb\r\nc".utf8), "CRLF сохраняется")
+        m.setLineEnding(.lf, for: crlf)
+        m.save(crlf)
+        check((try! Data(contentsOf: crlfFile)) == Data("a\nb\nc".utf8), "концы строк переключаются на LF")
+
+        let reopenFile = work.appendingPathComponent("reopen-crlf.txt")
+        try! Data("a\r\nb\r\n".utf8).write(to: reopenFile)
+        m.openFiles(urls: [reopenFile])
+        let reopenedSource = m.activeTab!
+        m.closeTab(id: reopenedSource.id)
+        m.reopenClosedTab(id: reopenedSource.id)
+        let reopened = m.activeTab!
+        check(reopened.id != reopenedSource.id && reopened.content == "a\nb\n" && reopened.lineEnding == .crlf, "закрытая вкладка CRLF сохраняет концы строк")
+        type(reopened, reopened.content + "c")
+        m.save(reopened)
+        check((try! Data(contentsOf: reopenFile)) == Data("a\r\nb\r\nc".utf8), "возвращённая вкладка CRLF сохраняется как CRLF")
+
+        let trimFile = work.appendingPathComponent("trim.txt")
+        try! Data("x  \n y\t\n".utf8).write(to: trimFile)
+        m.openFiles(urls: [trimFile])
+        let trim = m.activeTab!
+        m.trimTrailingWhitespaceOnSave = true
+        m.save(trim)
+        check((try! Data(contentsOf: trimFile)) == Data("x\n y\n".utf8) && trim.content == "x\n y\n", "пробелы в конце строк обрезаются при сохранении")
+        m.trimTrailingWhitespaceOnSave = false
+
+        m.createNewTab()
+        let multiTab = m.activeTab!
+        let v = editor()
+        v.insertText("foo bar foo baz foo", replacementRange: v.selectedRange())
+        v.setSelectedRange(NSRange(location: 0, length: 3))
+        v.selectNextOccurrence(nil)
+        v.selectNextOccurrence(nil)
+        check(v.selectedRange() == NSRange(location: 16, length: 3) && v.extraSelections.count == 2, "⌘D добавляет следующее вхождение")
+        v.insertText("X", replacementRange: v.selectedRange())
+        pump(0.2)
+        check(multiTab.content == "X bar X baz X", "мультикурсор заменяет все вхождения")
+        check(v.selectedRange().location == 13 && v.extraSelections.map(\.location) == [1, 7], "курсоры остаются после замены всех вхождений")
+        v.deleteBackward(nil)
+        pump(0.2)
+        check(multiTab.content == " bar  baz ", "Backspace удаляет у всех курсоров")
+
+        m.createNewTab()
+        let lineTab = m.activeTab!
+        let lv = editor()
+        lv.insertText("one\ntwo\nthree", replacementRange: lv.selectedRange())
+        pump(0.1)
+        check(lv.totalLineCount == 3 && lv.lineIndex(for: 4) == 1 && lv.lineIndex(for: 9) == 2, "номера строк: индекс строк совпадает")
+        lv.insertText("\n", replacementRange: NSRange(location: 7, length: 0))
+        pump(0.1)
+        check(lv.totalLineCount == 4 && lv.lineIndex(for: 9) == 3 && lineTab.content == "one\ntwo\n\nthree", "номера строк: индекс обновляется после правки")
+
     default:
         let yaml = """
         items:

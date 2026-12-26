@@ -353,6 +353,25 @@ struct FastPadApp: App {
                     session.showSearchAll.toggle()
                 }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
+
+                Button(L10n.tr("Replace…", "Заменить…")) {
+                    let item = NSMenuItem()
+                    item.tag = Int(NSTextFinder.Action.showReplaceInterface.rawValue)
+                    NSApp.sendAction(#selector(NSTextView.performFindPanelAction(_:)), to: nil, from: item)
+                }
+                .keyboardShortcut("f", modifiers: [.command, .option])
+
+                Divider()
+
+                Button(L10n.tr("Go to Line…", "Перейти к строке…")) {
+                    NSApp.sendAction(#selector(FastPadTextView.goToLine(_:)), to: nil, from: nil)
+                }
+                .keyboardShortcut("l", modifiers: .command)
+
+                Button(L10n.tr("Select Next Occurrence", "Выбрать следующее вхождение")) {
+                    NSApp.sendAction(#selector(FastPadTextView.selectNextOccurrence(_:)), to: nil, from: nil)
+                }
+                .keyboardShortcut("d", modifiers: .command)
             }
 
             CommandGroup(after: .toolbar) {
@@ -370,6 +389,12 @@ struct FastPadApp: App {
                     session.resetFontSize()
                 }
                 .keyboardShortcut("0", modifiers: .command)
+
+                Divider()
+
+                Button(L10n.tr("Word Wrap", "Перенос строк")) {
+                    session.wordWrap.toggle()
+                }
 
                 Divider()
 
