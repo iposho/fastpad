@@ -48,7 +48,22 @@ aside p:before {content:"";position:absolute;right:calc(100% + 12px);top:.68em;w
 h2 {font-size:clamp(28px,2.55vw,38px);letter-spacing:-.04em;margin-bottom:12px}
 h2+p,details p {max-width:850px}
 details {margin-top:26px}
-summary {cursor:pointer;width:fit-content;color:var(--accent);text-decoration:underline}
+summary {
+  position:relative;isolation:isolate;cursor:pointer;width:fit-content;
+  color:var(--accent);text-decoration:underline;text-underline-offset:.18em;
+}
+summary::after {
+  content:"";position:absolute;inset:-8px -12px;z-index:-1;
+  background:var(--accent);opacity:.14;transform:scaleX(0);transform-origin:left;
+  transition:transform .34s cubic-bezier(.22,1,.36,1);
+}
+summary:focus-visible::after {transform:scaleX(1)}
+@media (hover:hover) {
+  summary:hover::after {transform:scaleX(1)}
+}
+@media (prefers-reduced-motion:reduce) {
+  summary::after {transition:none}
+}
 summary:before {content:"+"}
 details[open] summary:before {content:"−"}
 summary::-webkit-details-marker {display:none}
