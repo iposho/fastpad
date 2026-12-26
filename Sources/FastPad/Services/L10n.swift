@@ -20,6 +20,16 @@ enum L10n {
             .first { supported.contains($0) } ?? "en"
     }()
 
+    /// Чтобы стандартные меню и диалоги macOS были на том же языке, что и остальной интерфейс.
+    /// Действует со следующего запуска.
+    static func applyToSystemUI(_ preference: String) {
+        if supported.contains(preference) {
+            UserDefaults.standard.set([preference], forKey: "AppleLanguages")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+        }
+    }
+
     static var isRussian: Bool { code == "ru" }
 
     static func tr(_ en: String, _ ru: String) -> String { isRussian ? ru : en }

@@ -150,6 +150,14 @@ MainActor.assumeIsolated {
         let files = try! FileManager.default.contentsOfDirectory(atPath: Log.directory.path)
         let sizes = files.map { (try! FileManager.default.attributesOfItem(atPath: Log.directory.appendingPathComponent($0).path))[.size] as! Int }
         check(files.count == Log.fileCount && sizes.allSatisfy { $0 <= Log.maxBytes }, "ротация держит 3 файла по 512 КБ")
+    case "yamlLine":
+        for (source, line) in [("a: 1\nbad: [1, 2\n", 2), ("a: \"open\nb: 2\n\n", 1)] {
+            if case .invalid(_, let found) = FormatValidator.validate(source, format: .yaml) {
+                check(found == line, "YAML: ошибка на строке \(line), получено \(found ?? 0)")
+            } else {
+                check(false, "YAML: незакрытое замечено")
+            }
+        }
     case "editor":
         _ = NSApplication.shared
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 500), styleMask: [.titled], backing: .buffered, defer: false)

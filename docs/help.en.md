@@ -57,7 +57,7 @@ If you see garbage instead of letters, pick another encoding in the status bar. 
 
 ## Editor
 
-Line numbers are shown in the left gutter and the current line is highlighted. Word wrap can be switched in Settings on the «Редактор» (Editor) tab.
+Line numbers are shown in the left gutter and the current line is highlighted. Line numbers and word wrap can be switched in the View menu and in Settings on the «Редактор» (Editor) tab.
 
 Line endings are shown in the status bar and can be switched between LF and CRLF there. Saving can trim trailing spaces and tabs when «Обрезать пробелы в конце строк при сохранении» (Trim trailing whitespace on save) is enabled in Settings.
 
