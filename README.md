@@ -8,6 +8,8 @@ A minimal native macOS text editor built with Swift, SwiftUI, and AppKit (TextKi
 
 The point of it: type something, quit or reboot without saving, and find it all there next time — as in Sublime Text.
 
+**Docs:** user guide in [English](docs/help.en.md) and [Russian](docs/help.ru.md), also in the app under Help (`⌘?`) · [development notes](docs/development.md)
+
 ## Features
 
 ### Nothing gets lost
@@ -26,18 +28,19 @@ The point of it: type something, quit or reboot without saving, and find it all 
 - **JSON & YAML Validation** with line numbers; **Pretty Print** and **Minify** JSON without reordering keys, undoable.
 - **Markdown & CSV Preview** — Editor, Split and Preview/Table modes.
 - **Find Bar** (`⌘F`) and click-to-copy file path.
+- **Help** (`⌘?`) in English and Russian, and an About window.
 
 ## Settings (`⌘,`)
 
-| Setting | Options |
-| --- | --- |
-| Auto save to file | Off (default), on tab or app switch, one second after typing. Drafts survive restarts regardless. |
-| Open at login | Off by default |
-| Theme | System, Light, Dark |
-| Font | Monospaced family, 10–32 pt, line height |
-| Indentation | Spaces or tabs, width 2 / 4 / 8 |
-| Menu bar icon | Keeps FastPad running after the window is closed |
-| Debug | Reveal the log in Finder |
+| Tab | Setting | Options |
+| --- | --- | --- |
+| General | Auto save to file | Off (default), on tab or app switch, one second after typing. Drafts survive restarts regardless. |
+| General | Open at login | Off by default |
+| General | Menu bar icon | Keeps FastPad running after the window is closed |
+| General | Debug | Reveal the log in Finder |
+| Appearance | Theme | System, Light, Dark |
+| Appearance | Font | Monospaced family with text search, 10–32 pt, line height |
+| Editor | Indentation | Spaces or tabs, width 2 / 4 / 8 |
 
 ## Where data lives
 
@@ -85,6 +88,7 @@ Both scripts use the macOS 26.5 SDK when present, because Command Line Tools wit
 | `⌘F` | Find |
 | `⌘+` / `⌘-` / `⌘0` | Increase / Decrease / Reset Font Size |
 | `⌘,` | Settings |
+| `⌘?` | Help |
 | `⇧⌘J` | Pretty Print JSON |
 | `⌥⌘J` | Minify JSON |
 | `Tab` / `⇧Tab` | Indent / Outdent |
@@ -103,6 +107,7 @@ Sources/FastPad/
 │   └── SyntaxHighlighter.swift  # Highlights the visible range
 └── Views/                       # Editor, tabs, toolbar, status bar, settings, previews
 Resources/                       # Info.plist, app icon, hero image
+docs/                            # help.en.md and help.ru.md (bundled into the app), development.md
 scripts/                         # build.sh, test.sh, hero.swift
 Tests/main.swift                 # Scenario tests (no XCTest needed)
 ```

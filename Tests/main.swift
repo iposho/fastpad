@@ -148,5 +148,11 @@ MainActor.assumeIsolated {
         var refused = false; m.reportUnreadable = { _ in refused = true }
         m.openFiles(urls: [binary])
         check(refused, "о нечитаемом файле сообщается")
+
+        let outlines = HelpLanguage.allCases.map { language -> [String] in
+            let text = (try? String(contentsOfFile: "docs/help.\(language.rawValue).md", encoding: .utf8)) ?? ""
+            return text.components(separatedBy: "\n").filter { $0.hasPrefix("#") }.map { String($0.prefix { $0 == "#" }) }
+        }
+        check(outlines.allSatisfy { !$0.isEmpty && $0 == outlines[0] }, "разделы справки на всех языках совпадают")
     }
 }

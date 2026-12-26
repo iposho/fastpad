@@ -48,6 +48,10 @@ final class StatusBarController: NSObject {
         showMainWindow()
     }
 
+    @objc private func aboutAction() {
+        AboutPanel.show()
+    }
+
     @objc private func openSettingsAction() {
         SettingsWindowController.shared.show()
     }
@@ -65,6 +69,10 @@ final class StatusBarController: NSObject {
         let newTabItem = NSMenuItem(title: "Новая вкладка", action: #selector(newTabAction), keyEquivalent: "t")
         newTabItem.target = self
         menu.addItem(newTabItem)
+
+        let aboutItem = NSMenuItem(title: "О программе FastPad", action: #selector(aboutAction), keyEquivalent: "")
+        aboutItem.target = self
+        menu.addItem(aboutItem)
 
         let settingsItem = NSMenuItem(title: "Настройки…", action: #selector(openSettingsAction), keyEquivalent: ",")
         settingsItem.target = self
@@ -96,11 +104,54 @@ final class StatusBarController: NSObject {
     }
 }
 
+/// Стандартная панель «О программе»: значок, версию и копирайт система берёт из бандла.
+@MainActor
+enum AboutPanel {
+    static func show() {
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 11),
+            .foregroundColor: NSColor.labelColor,
+            .paragraphStyle: style,
+        ]
+        let credits = NSMutableAttributedString(
+            string: "Маленький текстовый редактор, который ничего не теряет.\n\nЛицензия PolyForm Noncommercial 1.0.0:\nбесплатно для некоммерческого использования.\n\n",
+            attributes: attributes
+        )
+        var link = attributes
+        link[.link] = URL(string: "https://github.com/iposho/fastpad")!
+        credits.append(NSAttributedString(string: "github.com/iposho/fastpad", attributes: link))
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+    }
+}
+
 /// SwiftUI умеет заново открыть закрытое окно только через openWindow из своей иерархии.
 @MainActor
 enum MainWindow {
     static let id = "main"
     static var open: (() -> Void)?
+}
+
+@MainActor
+final class HelpWindowController {
+    static let shared = HelpWindowController()
+    private var window: NSWindow?
+
+    func show() {
+        if window == nil {
+            let win = NSWindow(contentViewController: NSHostingController(rootView: HelpView()))
+            win.title = HelpLanguage.preferred.windowTitle
+            win.styleMask = [.titled, .closable, .resizable, .miniaturizable]
+            win.setContentSize(NSSize(width: 620, height: 640))
+            win.isReleasedWhenClosed = false
+            win.center()
+            window = win
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
 }
 
 final class SettingsWindowController {
@@ -122,7 +173,7 @@ final class SettingsWindowController {
         let win = NSWindow(contentViewController: hosting)
         win.title = "Настройки FastPad"
         win.styleMask = [.titled, .closable]
-        win.setContentSize(NSSize(width: 460, height: 640))
+        win.setContentSize(NSSize(width: 480, height: 540))
         win.isReleasedWhenClosed = false
         win.center()
         win.makeKeyAndOrderFront(nil)
@@ -201,6 +252,19 @@ struct FastPadApp: App {
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unifiedCompact(showsTitle: false))
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("О программе FastPad") {
+                    AboutPanel.show()
+                }
+            }
+
+            CommandGroup(replacing: .help) {
+                Button(HelpLanguage.preferred.windowTitle) {
+                    HelpWindowController.shared.show()
+                }
+                .keyboardShortcut("?", modifiers: .command)
+            }
+
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") {
                     SettingsWindowController.shared.show()

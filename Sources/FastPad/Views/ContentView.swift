@@ -58,13 +58,18 @@ struct ContentView: View {
 
     @ViewBuilder
     private var toolbarActionButtons: some View {
-        // SF Symbols сидят в кадре на разной высоте, поэтому часть значков подвинута до общей нижней линии.
-        toolbarButton("folder", help: "Open File (⌘O)", nudge: 1) {
+        // Значки выровнены по центрам. Папка нарисована мельче остальных, поэтому она чуть крупнее.
+        toolbarButton("folder", help: "Open File (⌘O)", size: 14) {
             session.openFilePanel()
         }
-        toolbarButton("square.and.arrow.down", help: "Save (⌘S)", nudge: -1) {
+        toolbarButton("square.and.arrow.down", help: "Save (⌘S)", nudge: -0.5) {
             session.saveActiveTab()
         }
+        // Слева действия с файлом, справа настройки приложения.
+        Rectangle()
+            .fill(Color(nsColor: .separatorColor))
+            .frame(width: 1, height: 14)
+            .padding(.horizontal, 4)
         toolbarButton(session.theme.iconName, help: "Theme: \(session.theme.displayName)") {
             session.cycleTheme()
         }
@@ -73,10 +78,10 @@ struct ContentView: View {
         }
     }
 
-    private func toolbarButton(_ symbol: String, help: String, nudge: CGFloat = 0, action: @escaping () -> Void) -> some View {
+    private func toolbarButton(_ symbol: String, help: String, size: CGFloat = 13, nudge: CGFloat = 0, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 13))
+                .font(.system(size: size))
                 .foregroundColor(.secondary)
                 .offset(y: nudge)
                 .frame(width: 26, height: 24)
@@ -197,7 +202,7 @@ private struct CompactToolbarView: View {
             Spacer(minLength: 16)
 
             if tab.format.supportsPreview {
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     ForEach(ViewMode.allCases) { mode in
                         let isActive = tab.viewMode == mode
                         let icon = tab.format == .csv && mode == .preview ? "tablecells" : mode.iconName
@@ -207,18 +212,26 @@ private struct CompactToolbarView: View {
                             session.setViewMode(mode, for: tab)
                         } label: {
                             Image(systemName: icon)
-                                .font(.system(size: 12, weight: isActive ? .semibold : .regular))
+                                .font(.system(size: 13, weight: isActive ? .semibold : .regular))
                                 .foregroundColor(isActive ? .accentColor : .secondary)
-                                .frame(width: 24, height: 22)
+                                .frame(width: 26, height: 22)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .fill(isActive ? Color.primary.opacity(0.1) : .clear)
+                                )
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .help(label)
                     }
                 }
+                .padding(.vertical, 1)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.05)))
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 14)
+        // Правый край как у тулбара, чтобы значки стояли колонками друг под другом.
+        .padding(.trailing, 4)
         .frame(height: 30)
         .background(Color(nsColor: .controlBackgroundColor))
         .overlay(Divider(), alignment: .bottom)
