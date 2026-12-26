@@ -92,6 +92,7 @@ Each tab has `saveStatus` (`SaveStatus`: `none`, `saving`, `saved(Date)`, `faile
 
 ## Editor internals
 
+- **Appearance.** SessionManager sets NSApp.appearance and clears it for System. The toolbar follows the resulting window color scheme. A separate preferredColorScheme override can leave the editor on the previous theme when switching back to System.
 - **Fixed line height.** `applyTypography` sets `minimumLineHeight` and `maximumLineHeight` to the same value and shifts the glyphs with `baselineOffset` (half of the extra height). Lines then keep one height whatever fonts or fallback glyphs they contain, and text stays centered in its line. The offset is stored as `appliedBaselineOffset` on the text view.
 - **Line numbers** are drawn by `LineNumberRulerView` for visible lines only, from a cached index of line starts. Each number is placed by the editor font's baseline (using `appliedBaselineOffset`), so numbers and text share one baseline. The ruler width follows the digit count of the last line number. The current line is highlighted, and an empty document draws "1" and the highlight from the extra line fragment.
 - **No `super.draw` in the ruler.** `LineNumberRulerView.draw` fills its own background and calls `drawHashMarksAndLabels` only. The default drawing leaked artifacts into the titlebar area on macOS 26.

@@ -259,7 +259,6 @@ struct FastPadApp: App {
         Window("FastPad", id: MainWindow.id) {
             ContentView()
                 .environmentObject(session)
-                .preferredColorScheme(session.theme.colorScheme)
                 .frame(minWidth: 680, minHeight: 420)
         }
         .windowStyle(.titleBar)

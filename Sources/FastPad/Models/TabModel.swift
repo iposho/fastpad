@@ -130,14 +130,6 @@ enum AppTheme: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var colorScheme: ColorScheme? {
-        switch self {
-        case .system: return nil
-        case .light:  return .light
-        case .dark:   return .dark
-        }
-    }
-
     var appearanceName: NSAppearance.Name? {
         switch self {
         case .system: return nil
