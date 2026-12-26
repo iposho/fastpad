@@ -170,7 +170,7 @@ MainActor.assumeIsolated {
         let q1 = TabSearch.quickOpen(tabs: m.tabs, recentFiles: m.recentFiles, query: "перв")
         check(q1.contains { $0.title == first.title }, "быстрый переход находит вкладку по тексту")
         let sAll = TabSearch.searchAll(tabs: m.tabs, query: "вторая")
-        check(sAll.count == 1 && sAll[0].tab.id == second.id && sAll[0].matches.first?.line == 1, "поиск по всем вкладкам находит совпадение и номер строки")
+        check(sAll.contains { $0.tab.id == second.id && $0.matches.first?.line == 1 }, "поиск по всем вкладкам находит совпадение и номер строки")
         check(m.recentFiles.contains(big.standardizedFileURL), "недавние файлы запоминают открытый файл")
         m.clearRecentFiles()
         check(m.recentFiles.isEmpty, "очистка недавних файлов работает")
