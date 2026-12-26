@@ -23,7 +23,7 @@ struct StatusBarView: View {
                 }
             } label: {
                 Text(tab.format.displayName)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
@@ -37,7 +37,7 @@ struct StatusBarView: View {
                     }
                 } label: {
                     Text(tab.encoding.displayName)
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
@@ -58,7 +58,7 @@ struct StatusBarView: View {
                 }
             } label: {
                 Text(tab.lineEnding.displayName)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.system(size: 12, design: .monospaced))
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
@@ -70,7 +70,7 @@ struct StatusBarView: View {
 
             if let error = session.persistenceError {
                 Label(L10n.tr("Session is not being saved", "Сессия не сохраняется"), systemImage: "exclamationmark.octagon.fill")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.red)
                     .help(error)
             }
@@ -78,11 +78,11 @@ struct StatusBarView: View {
             Spacer()
 
             Text(L10n.tr("Ln \(pos.line), Col \(pos.column)", "Стр \(pos.line), Кол \(pos.column)"))
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: 12, design: .monospaced))
                 .foregroundColor(.secondary)
 
             Text(countsText)
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: 12, design: .monospaced))
                 .foregroundColor(.secondary)
 
             Menu {
@@ -102,18 +102,18 @@ struct StatusBarView: View {
                 }
             } label: {
                 Text(tab.format == .yaml || session.useSpacesForTab ? L10n.tr("Spaces: \(session.tabWidth)", "Пробелы: \(session.tabWidth)") : L10n.tr("Tab: \(session.tabWidth)", "Табуляция: \(session.tabWidth)"))
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.system(size: 12, design: .monospaced))
                     .foregroundColor(.secondary)
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
 
             Text("\(Int(session.fontSize)) pt")
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: 12, design: .monospaced))
                 .foregroundColor(.secondary)
         }
         .padding(.horizontal, 14)
-        .frame(height: 26)
+        .frame(height: 28)
         .background(Color(nsColor: .windowBackgroundColor))
         .overlay(Divider(), alignment: .top)
     }
@@ -145,7 +145,7 @@ struct StatusBarView: View {
         case .saving:
             if session.showSaveStatus {
                 Text(L10n.tr("Saving…", "Сохраняется…"))
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(.primary)
             }
 
@@ -153,14 +153,14 @@ struct StatusBarView: View {
             if session.showSaveStatus {
                 let time = Self.saveTimeFormatter.string(from: date)
                 Text(L10n.tr("Saved at \(time)", "Сохранено в \(time)"))
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .monospacedDigit()
                     .foregroundColor(.secondary)
             }
 
         case .failed(let reason):
             Text(L10n.tr("Not saved — \(reason)", "Не сохранилось — \(reason)"))
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(.red)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -181,7 +181,7 @@ struct StatusBarView: View {
                 Text(text)
                     .foregroundColor(.secondary)
             }
-            .font(.system(size: 11))
+            .font(.system(size: 12))
 
         case .invalid(let message, let line):
             Button {
@@ -195,7 +195,7 @@ struct StatusBarView: View {
                         .truncationMode(.tail)
                         .foregroundColor(.red)
                 }
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: 12, weight: .medium))
             }
             .buttonStyle(.plain)
             .popover(isPresented: $showErrorPopover, arrowEdge: .top) {
