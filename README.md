@@ -34,7 +34,11 @@ Written in Swift with SwiftUI and AppKit, no external dependencies. The interfac
 
 ## Install
 
-There is no ready-made download yet, so you build the app yourself. It runs on macOS 13 or later. Building needs Xcode or the Swift Command Line Tools with the macOS 26 SDK.
+Runs on macOS 13 or later.
+
+Ready-made builds are published on the [Releases page](https://github.com/iposho/fastpad/releases). They are not notarized, so macOS warns about a downloaded build: allow it in System Settings → Privacy & Security → Open Anyway.
+
+If there is no release yet, or you prefer to build the app yourself, you need Xcode or the Swift Command Line Tools with the macOS 26 SDK:
 
 ```bash
 git clone https://github.com/iposho/fastpad.git
@@ -43,7 +47,7 @@ scripts/build.sh
 open build/FastPad.app
 ```
 
-To keep it, quit FastPad and copy `build/FastPad.app` to `/Applications`. The app is signed ad-hoc and not notarized.
+To keep it, quit FastPad and copy `build/FastPad.app` to `/Applications`.
 
 ## Documentation
 
