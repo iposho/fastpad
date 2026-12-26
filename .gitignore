@@ -1,0 +1,11 @@
+# Build artifacts
+.build/
+build/
+*.app
+
+# macOS / Xcode
+.DS_Store
+xcuserdata/
+*.xcworkspace
+*.xcodeproj/project.xcworkspace/
+*.xcodeproj/xcuserdata/
