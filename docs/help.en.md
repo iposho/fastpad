@@ -35,7 +35,9 @@ Auto save to files is set in Settings, on the Files tab:
 - On tab or app switch.
 - One second after typing.
 
-Auto save does not touch drafts that have no file. The status bar shows the time of the last save (or the reason if saving failed); you can hide the quiet save time with "Show save status in status bar" in the same section.
+Auto save does not touch drafts that have no file.
+
+The status bar shows "Saved at HH:MM" for the current tab after a save to its file. If a write fails, a red "Not saved" label with the reason appears and stays: this one cannot be hidden. The same label appears when auto save skips a file that changed on disk. To hide the quiet "Saved at" time, turn off "Show save status in status bar" in Settings, on the Files tab.
 
 ## When another program changes a file
 
@@ -49,6 +51,12 @@ A tab without unsaved edits updates itself. If there are edits, FastPad does not
 - Double-click a title to rename a draft.
 - Drag a file from Finder onto the window or onto the Dock icon to open it. FastPad also appears under Open With in Finder.
 
+## Finding text and tabs
+
+- ⌘F searches the current tab, ⌥⌘F also replaces.
+- ⇧⌘F searches the text of all open tabs. Choose a result to jump to that line.
+- ⌘P is the quick switcher: type part of a title or of the text to jump to a tab, or pick a recent file.
+
 ## Encodings
 
 FastPad opens UTF-8, UTF-16, Windows-1251, KOI8-R, CP866 and Windows-1252, and saves a file back in the same encoding.
@@ -57,9 +65,9 @@ If you see garbage instead of letters, pick another encoding in the status bar. 
 
 ## Editor
 
-Line numbers are shown in the left gutter and the current line is highlighted. Line numbers and word wrap can be switched in the View menu and in Settings on the «Редактор» (Editor) tab.
+Line numbers are shown in the left gutter and the current line is highlighted. The gutter widens as the file grows. Line numbers and word wrap can be switched in the View menu and in Settings, on the Editor tab.
 
-Line endings are shown in the status bar and can be switched between LF and CRLF there. Saving can trim trailing spaces and tabs when «Обрезать пробелы в конце строк при сохранении» (Trim trailing whitespace on save) is enabled in Settings.
+Line endings are shown in the status bar and can be switched between LF and CRLF there. Saving can trim trailing spaces and tabs when "Trim trailing whitespace on save" is enabled in Settings.
 
 ⌘D selects the next occurrence of the selection (or the word under the cursor) and adds a cursor, as in Sublime Text. Typing, Backspace and Delete apply to all cursors; Esc returns to a single cursor.
 
@@ -68,7 +76,7 @@ Line endings are shown in the status bar and can be switched between LF and CRLF
 Change the format in the bottom left corner.
 
 - JSON: validation with the error line, ⇧⌘J formats, ⌥⌘J minifies. Key order is kept and ⌘Z undoes it.
-- YAML: checks nested mappings, sequences, flow collections, anchors and block scalars. The parser supports a subset of YAML. Directives and explicit complex keys are unsupported.
+- YAML: reports the line of the first error. Checks nested mappings, sequences, flow collections, anchors and block scalars. The parser supports a subset of YAML. Directives and explicit complex keys are unsupported.
 - Markdown and CSV: the switch at the top right shows the editor, both side by side, or the preview only.
 - Markdown shows pipe tables and read-only checklists. Relative images use the document folder. Click to load a remote image.
 - CSV uses the first row as headers. Click a header to sort, click again to reverse. Filter searches all columns. Reset restores the original view. These controls leave the file unchanged.
@@ -84,6 +92,8 @@ Change the format in the bottom left corner.
 - ⌃Tab and ⌃⇧Tab: next and previous tab
 - ⌘1 to ⌘9: go to tab
 - ⌘F: find
+- ⇧⌘F: find in all tabs
+- ⌘P: quick switcher
 - ⌥⌘F: find and replace
 - ⌘L: go to line
 - ⌘D: select the next occurrence and add a cursor
@@ -96,7 +106,7 @@ Change the format in the bottom left corner.
 
 ## If something goes wrong
 
-A red "Session is not being saved" label at the bottom of the window means writing to disk failed. Hover over it to see why, and check free space.
+A red "Session is not being saved" label at the bottom of the window means writing the session to disk failed. Hover over it to see why, and check free space. A red "Not saved" label means saving a file failed; the reason is shown next to it, and your text stays in the session.
 
 The debug log opens from Settings with "Show Logs in Finder". It contains none of your texts, file names or paths.
 
@@ -108,6 +118,6 @@ General lets you choose English, Russian or the system language. Restart FastPad
 
 Files controls auto save and closed tabs. By default FastPad keeps 20 closed tabs on disk, including discarded text. Choose 10, 20 or 50. Choose None to clear history and disable ⇧⌘T. Clear History keeps your limit. Open drafts are unaffected.
 
-Appearance controls theme and font. Editor sets indentation. In YAML, Tab always inserts spaces at the selected width.
+Appearance controls theme, font and line height. Editor controls indentation, line numbers, word wrap and trimming of trailing whitespace. In YAML, Tab always inserts spaces at the selected width.
 
 Formats controls syntax highlighting (on by default) and how Markdown and CSV open. Choose Editor (default), Split or Preview. Restored tabs keep their last mode.
