@@ -74,6 +74,6 @@ async function loadDownload() {
   const expected = 'https://github.com/iposho/fastpad/releases/download/' + release.tag_name + '/' + name
   if (!release.assets.some(asset => asset.name === name && asset.browser_download_url === expected)) return
   document.querySelector('#download').href = expected
-  document.querySelector('#version').textContent = version + ' · DMG · '
+  document.querySelector('#version').textContent = ' · ' + version + ' · DMG'
 }
 loadDownload().catch(() => {})
