@@ -173,7 +173,7 @@ private struct TabItemView: View {
                     .truncationMode(.middle)
                     .frame(maxWidth: 140, alignment: .leading)
                     .onTapGesture(count: 2) { onStartRename() }
-                    .onTapGesture(count: 1) { onSelect() }
+                    .simultaneousGesture(TapGesture(count: 1).onEnded { onSelect() })
             }
 
             if tab.isDirty && tab.fileURL != nil && !isHovered {
