@@ -1,8 +1,6 @@
 import AppKit
 
 enum SyntaxHighlighter {
-    /// Сколько символов вокруг видимой области подсвечивать с запасом.
-    private static let margin = 2_000
     @MainActor private static var offset = 0
 
     private static let jsonKeyRegex    = try! NSRegularExpression(pattern: #""([^"\\]|\\.)*"\s*(?=:)"#)
@@ -26,27 +24,36 @@ enum SyntaxHighlighter {
     private static let mdBoldRegex       = try! NSRegularExpression(pattern: #"(\*\*|__)(?=\S)(.+?[*_]*)(?<=\S)\1"#)
     private static let mdLinkRegex       = try! NSRegularExpression(pattern: #"\[([^\]]+)\]\(([^)]+)\)"#)
 
+    // One pass keeps keywords inside comments and strings uncolored.
+    private static func codePattern(_ keywords: String, comment: String, sql: Bool = false) -> NSRegularExpression {
+        let strings = #""(?:\\.|[^"\\\n])*"|'(?:''|\\.|[^'\\\n])*'|`[^`]*`"#
+        let pattern = #"(\#(comment))|(\#(strings))|(\b\d+(?:\.\d+)?\b)|(\b(?:\#(keywords))\b)"#
+        return try! NSRegularExpression(pattern: pattern, options: sql ? [.caseInsensitive] : [])
+    }
+
+    private static let cComments = #"//[^\r\n]*|/\*[\s\S]*?(?:\*/|\z)"#
+    private static let code: [DocumentFormat: NSRegularExpression] = [
+        .shell: codePattern("if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|echo|printf|cd|exit|return|set|source|true|false", comment: #"(?<!\S)#[^\r\n]*"#),
+        .swift: codePattern("import|let|var|func|class|actor|struct|enum|protocol|extension|init|private|public|internal|static|final|self|async|await|try|throw|throws|do|catch|guard|if|else|for|in|while|switch|case|default|break|return|true|false|nil|as|is", comment: cComments),
+        .javascript: codePattern("import|export|from|default|const|let|var|function|class|extends|new|this|async|await|try|catch|throw|finally|if|else|for|of|in|while|switch|case|break|return|true|false|null|undefined|typeof", comment: cComments),
+        .sql: codePattern("select|distinct|from|where|and|or|not|in|as|is|null|true|false|like|join|inner|outer|left|right|on|group|by|having|order|asc|desc|limit|offset|union|all|insert|into|values|update|set|delete|create|alter|drop|table|index|primary|key|count|sum|case|when|then|else|end", comment: #"--[^\r\n]*|/\*[\s\S]*?(?:\*/|\z)"#, sql: true)
+    ]
+
     @MainActor static func highlight(textView: NSTextView, format: DocumentFormat) {
         guard let layoutManager = textView.layoutManager else { return }
         guard let source = textView.textStorage?.mutableString else { return }
         let length = source.length
 
-        var target = NSRange(location: 0, length: length)
-        if let container = textView.textContainer, !textView.visibleRect.isEmpty {
-            let glyphs = layoutManager.glyphRange(forBoundingRect: textView.visibleRect, in: container)
-            let visible = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-            let start = max(0, visible.location - margin)
-            let end = min(length, NSMaxRange(visible) + margin)
-            target = source.lineRange(for: NSRange(location: start, length: max(0, end - start)))
-        } else {
-            target.length = min(length, margin * 5)
-        }
-        let fullRange = target
+        guard let container = textView.textContainer, !textView.visibleRect.isEmpty, !textView.visibleRect.isInfinite else { return }
+        let origin = textView.textContainerOrigin
+        let rect = textView.visibleRect.offsetBy(dx: -origin.x, dy: -origin.y)
+        let glyphs = layoutManager.glyphRange(forBoundingRect: rect, in: container)
+        let visible = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        let fullRange = NSIntersectionRange(visible, NSRange(location: 0, length: length))
+        guard fullRange.length > 0 else { return }
 
         layoutManager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: fullRange)
         layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: fullRange)
-
-        guard fullRange.length > 0 else { return }
 
         // Регулярки работают только по копии видимого куска, позиции сдвигаем обратно.
         let text = source.substring(with: fullRange)
@@ -102,6 +109,16 @@ enum SyntaxHighlighter {
                 range: local,
                 lm: layoutManager
             )
+
+        case .shell, .swift, .javascript, .sql:
+            let colors: [NSColor] = [.secondaryLabelColor, .systemGreen, .systemOrange, .systemPurple]
+            code[format]?.enumerateMatches(in: text, range: local) { match, _, _ in
+                guard let match else { return }
+                for (index, color) in colors.enumerated() where match.range(at: index + 1).location != NSNotFound {
+                    let range = NSRange(location: fullRange.location + match.range.location, length: match.range.length)
+                    layoutManager.addTemporaryAttribute(.foregroundColor, value: color, forCharacterRange: range)
+                }
+            }
 
         case .plainText, .csv:
             break

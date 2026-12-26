@@ -53,13 +53,16 @@ FastPad opens UTF-8, UTF-16, Windows-1251, KOI8-R, CP866 and Windows-1252, and s
 
 If you see garbage instead of letters, pick another encoding in the status bar. This is available while the file has no unsaved edits.
 
-## JSON, Markdown and CSV
+## Formats
 
 Change the format in the bottom left corner.
 
 - JSON: validation with the error line, ⇧⌘J formats, ⌥⌘J minifies. Key order is kept and ⌘Z undoes it.
-- YAML: a basic check of indentation and quotes.
+- YAML: checks nested mappings, sequences, flow collections, anchors and block scalars. The parser supports a subset of YAML. Directives and explicit complex keys are unsupported.
 - Markdown and CSV: the switch at the top right shows the editor, both side by side, or the preview only.
+- Markdown shows pipe tables and read-only checklists. Relative images use the document folder. Click to load a remote image.
+- CSV uses the first row as headers. Click a header to sort, click again to reverse. Filter searches all columns. Reset restores the original view. These controls leave the file unchanged.
+- Shell, Swift, JavaScript and SQL highlighting covers visible text only.
 
 ## Shortcuts
 

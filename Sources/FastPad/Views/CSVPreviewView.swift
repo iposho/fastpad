@@ -4,12 +4,22 @@ struct CSVPreviewView: View {
     let csvText: String
     let fontSize: CGFloat
 
-    private var parsed: CSVTable {
-        CSVParser.parse(csvText)
+    var body: some View {
+        VStack(spacing: 0) {
+            CSVGrid(table: CSVParser.parse(csvText), fontSize: fontSize)
+        }
     }
+}
+
+private struct CSVGrid: View {
+    let table: CSVTable
+    let fontSize: CGFloat
+    @State private var filter = ""
+    @State private var column: Int?
+    @State private var ascending = true
 
     var body: some View {
-        let table = parsed
+        let rows = table.data(filter: filter, column: column, ascending: ascending)
         if table.rows.isEmpty {
             VStack {
                 Text(L10n.tr("No CSV data", "Нет данных CSV"))
@@ -18,10 +28,18 @@ struct CSVPreviewView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(nsColor: .textBackgroundColor))
         } else {
+            HStack {
+                TextField("Filter rows", text: $filter)
+                Text("\(rows.count) / \(table.rows.count - 1)").foregroundStyle(.secondary)
+                Button("Reset") {
+                    column = nil
+                    filter = ""
+                }.disabled(filter.isEmpty && column == nil)
+            }.padding(8)
             ScrollView([.horizontal, .vertical]) {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     Section {
-                        ForEach(Array(table.rows.dropFirst().enumerated()), id: \.offset) { rowIdx, row in
+                        ForEach(Array(rows.enumerated()), id: \.offset) { rowIdx, row in
                             csvRowView(
                                 cells: row,
                                 columnCount: table.columnCount,
@@ -54,14 +72,28 @@ struct CSVPreviewView: View {
         HStack(spacing: 0) {
             ForEach(0..<columnCount, id: \.self) { col in
                 let value = col < cells.count ? cells[col] : ""
-                Text(value)
+                Group {
+                    if isHeader {
+                        Button {
+                            ascending = column != col || !ascending
+                            column = col
+                        } label: {
+                            HStack {
+                                Text(value.isEmpty ? "Column \(col + 1)" : value)
+                                Spacer()
+                                Image(systemName: column == col ? (ascending ? "chevron.up" : "chevron.down") : "chevron.up.chevron.down")
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    } else {
+                        Text(value).textSelection(.enabled)
+                    }
+                }
                     .font(.system(
                         size: max(11, fontSize - 1),
                         weight: isHeader ? .semibold : .regular,
                         design: .monospaced
                     ))
                     .lineLimit(1)
-                    .textSelection(.enabled)
                     .frame(width: 160, alignment: .leading)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -87,18 +119,29 @@ struct CSVPreviewView: View {
     }
 }
 
-private struct CSVTable {
+struct CSVTable {
     let rows: [[String]]
     let columnCount: Int
+
+    func data(filter: String, column: Int?, ascending: Bool) -> [[String]] {
+        let matches = rows.dropFirst().filter { row in
+            filter.isEmpty || row.contains { $0.localizedCaseInsensitiveContains(filter) }
+        }
+        guard let column, (0..<columnCount).contains(column) else { return matches }
+        func value(_ row: [String]) -> String { column < row.count ? row[column] : "" }
+        return matches.sorted {
+            value($0).localizedStandardCompare(value($1)) == (ascending ? .orderedAscending : .orderedDescending)
+        }
+    }
 }
 
-private enum CSVParser {
+enum CSVParser {
     static func parse(_ input: String) -> CSVTable {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return CSVTable(rows: [], columnCount: 0) }
 
         let firstLine = trimmed.components(separatedBy: .newlines).first ?? ""
-        let delimiter: Character = firstLine.filter { $0 == ";" }.count > firstLine.filter { $0 == "," }.count
+        let delimiter: Character = firstLine.contains("\t") ? "\t" : firstLine.filter { $0 == ";" }.count > firstLine.filter { $0 == "," }.count
             ? ";"
             : ","
 
@@ -128,7 +171,7 @@ private enum CSVParser {
                 } else if ch == delimiter {
                     currentRow.append(currentField)
                     currentField = ""
-                } else if ch == "\r" || ch == "\n" {
+                } else if ch.isNewline {
                     if ch == "\r" && i + 1 < chars.count && chars[i + 1] == "\n" {
                         i += 1
                     }

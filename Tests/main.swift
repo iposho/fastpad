@@ -142,6 +142,19 @@ MainActor.assumeIsolated {
         editor().undoManager?.undo(); pump(0.2)
         check(j.content == #"{"b":1,"a":2}"#, "Pretty Print отменяется")
 
+        for (ext, keyword, format) in [("sh","echo",DocumentFormat.shell), ("swift","func",.swift), ("js","const",.javascript), ("sql","SeLeCt",.sql)] {
+            let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 220, height: 60))
+            let view = NSTextView(frame: scroll.bounds)
+            scroll.documentView = view
+            defer { scroll.documentView = nil }
+            view.string = String(repeating: keyword + " ", count: 500)
+            SyntaxHighlighter.highlight(textView: view, format: format)
+            let lm = view.layoutManager!
+            check(DocumentFormat.detect(from: work.appendingPathComponent("sample." + ext)) == format &&
+                  lm.temporaryAttribute(.foregroundColor, atCharacterIndex: 0, effectiveRange: nil) != nil &&
+                  lm.temporaryAttribute(.foregroundColor, atCharacterIndex: (keyword.utf16.count + 1) * 400, effectiveRange: nil) == nil,
+                  "Подсветка только видимой части: " + ext)
+        }
         let big = work.appendingPathComponent("big.log")
         try! String(repeating: "2026-01-01 10:00:00 INFO request handled ok\n", count: 220_000).write(to: big, atomically: true, encoding: .utf8)
         let start = Date(); m.openFiles(urls: [big]); _ = editor()
@@ -184,6 +197,34 @@ MainActor.assumeIsolated {
         let updatedEditor = editor()
         check(updatedEditor.font?.pointSize == 16 && EditorFont.resolve(name: targetFont, size: 16).familyName == EditorFont.resolve(name: m.fontName, size: 16).familyName, "выбор шрифта применяется к редактору")
     default:
+        let yaml = """
+        items:
+          - name: 'it''s ok'
+            tags: [one, {two: true}]
+            body: |
+              "unclosed in a literal
+        defaults: &settings {level: 2}
+        copy: *settings
+        ---
+        more: [
+          1, 2]
+        """
+        check(YAMLParser.validate(yaml) == .valid("YAML OK"), "YAML: вложенные коллекции, блоки, ссылки и документы")
+        for bad in ["a: [1, 2}", "a: b: c", "a: [1,,2]", "a: *missing", "a: {x: 1", "a: \"bad\\q\"", "a: 1\na: 2", "a:\n\tb: c"] {
+            if case .invalid(_, let line) = YAMLParser.validate(bad) {
+                check(line == (bad.contains("\n") ? 2 : 1), "YAML: строка ошибки")
+            } else { check(false, "YAML: пропущена ошибка") }
+        }
+        let csv = CSVParser.parse("name;id\r\n\"a;b\";10\r\nA;2\r\nother")
+        check(csv.data(filter: "a", column: 1, ascending: true) == [["A","2"],["a;b","10"]], "CSV: фильтр и сортировка")
+        check(csv.data(filter: "", column: 1, ascending: false).last == ["other"] && csv.rows.first == ["name","id"], "CSV: неполная строка и заголовок")
+        let blocks = MarkdownBlockParser.parse("| A | B |\n| --- | :---: |\n| x\\|y | z |\n- [X] yes\n- [ ] no\n![alt](pic.png)\n" + "\u{60}\u{60}\u{60}\n- [x] code\n\u{60}\u{60}\u{60}")
+        if blocks.count == 5, case .table(let rows) = blocks[0].kind,
+           case .task(true, _) = blocks[1].kind, case .task(false, _) = blocks[2].kind,
+           case .image("alt", "pic.png") = blocks[3].kind, case .codeBlock = blocks[4].kind {
+            check(rows == [["A","B"],["x|y","z"]], "Markdown: таблица, задачи, картинка и код")
+        } else { check(false, "Markdown: неверные блоки") }
+
         let json = #"{"b":1.50,"a":[],"c":{"z":"x, {y}: \"q\"","d":12345678901234567890}}"#
         let pretty = try! JSONFormatter.prettyPrint(json)
         check(pretty.range(of: "\"b\"")!.lowerBound < pretty.range(of: "\"a\"")!.lowerBound, "JSON: порядок ключей сохранён")

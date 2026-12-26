@@ -4,6 +4,7 @@ import AppKit
 struct MarkdownPreviewView: View {
     let markdown: String
     let baseFontSize: CGFloat
+    var directory: URL? = nil
 
     private var blocks: [MarkdownBlock] {
         MarkdownBlockParser.parse(markdown)
@@ -82,6 +83,35 @@ struct MarkdownPreviewView: View {
             )
             .clipShape(RoundedRectangle(cornerRadius: 6))
 
+        case .task(let checked, let text):
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: checked ? "checkmark.square.fill" : "square")
+                    .accessibilityLabel(checked ? "Completed" : "Pending")
+                inlineText(text).textSelection(.enabled)
+            }.font(.system(size: baseFontSize + 1))
+
+        case .table(let rows):
+            ScrollView(.horizontal) {
+                Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+                    ForEach(rows.indices, id: \.self) { row in
+                        GridRow {
+                            ForEach(rows[row].indices, id: \.self) { col in
+                                inlineText(rows[row][col])
+                                    .font(.system(size: baseFontSize, weight: row == 0 ? .semibold : .regular))
+                                    .textSelection(.enabled)
+                                    .padding(6)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                        .background(Color.primary.opacity(row == 0 ? 0.09 : (row % 2 == 0 ? 0.04 : 0)))
+                    }
+                }
+            }
+
+        case .image(let alt, let path):
+            MarkdownImage(alt: alt, path: path, directory: directory)
+                .id(directory?.absoluteString.appending(path) ?? path)
+
         case .bulletItem(let text):
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("•")
@@ -142,11 +172,14 @@ struct MarkdownPreviewView: View {
     }
 }
 
-private struct MarkdownBlock: Identifiable {
+struct MarkdownBlock: Identifiable {
     enum Kind {
         case heading(level: Int, text: String)
         case paragraph(String)
         case codeBlock(language: String, code: String)
+        case task(Bool, String)
+        case table([[String]])
+        case image(String, String)
         case bulletItem(String)
         case numberedItem(String, String)
         case blockquote(String)
@@ -156,9 +189,30 @@ private struct MarkdownBlock: Identifiable {
     let kind: Kind
 }
 
-private enum MarkdownBlockParser {
+enum MarkdownBlockParser {
+    private static func cells(_ line: String) -> [String] {
+        var text = line.trimmingCharacters(in: .whitespaces)
+        if text.first == "|" { text.removeFirst() }
+        if text.last == "|" && !text.hasSuffix("\\|") { text.removeLast() }
+        var result = [""]
+        for ch in text {
+            let last = result.count - 1
+            if ch == "|", result[last].last == "\\" {
+                result[last].removeLast()
+                result[last].append(ch)
+            } else if ch == "|" {
+                result.append("")
+            } else {
+                result[last].append(ch)
+            }
+        }
+        return result.map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    private static let imagePattern = try! NSRegularExpression(pattern: #"!\[([^\]]*)\]\(([^)]+)\)"#)
+
     static func parse(_ source: String) -> [MarkdownBlock] {
-        let lines = source.components(separatedBy: .newlines)
+        let lines = source.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: .newlines)
         var blocks: [MarkdownBlock] = []
         var index = 0
         var blockID = 0
@@ -166,6 +220,16 @@ private enum MarkdownBlockParser {
         func append(_ kind: MarkdownBlock.Kind) {
             blocks.append(MarkdownBlock(id: blockID, kind: kind))
             blockID += 1
+        }
+
+        func tableHeader(at i: Int) -> [String]? {
+            guard i + 1 < lines.count, lines[i].contains("|"), lines[i + 1].contains("-") else { return nil }
+            let header = cells(lines[i])
+            let rule = cells(lines[i + 1])
+            guard rule.count == header.count, rule.allSatisfy({
+                $0.range(of: #"^:?-+:?$"#, options: .regularExpression) != nil
+            }) else { return nil }
+            return header
         }
 
         while index < lines.count {
@@ -187,6 +251,18 @@ private enum MarkdownBlockParser {
                 }
                 if index < lines.count { index += 1 }
                 append(.codeBlock(language: lang, code: codeLines.joined(separator: "\n")))
+                continue
+            }
+
+            if let header = tableHeader(at: index) {
+                var rows = [header]
+                index += 2
+                while index < lines.count, lines[index].contains("|") {
+                    let row = cells(lines[index])
+                    rows.append(header.indices.map { $0 < row.count ? row[$0] : "" })
+                    index += 1
+                }
+                append(.table(rows))
                 continue
             }
 
@@ -215,7 +291,12 @@ private enum MarkdownBlockParser {
             }
 
             if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") || trimmed.hasPrefix("+ ") {
-                append(.bulletItem(String(trimmed.dropFirst(2))))
+                let item = String(trimmed.dropFirst(2))
+                if item.hasPrefix("[ ] ") || item.lowercased().hasPrefix("[x] ") {
+                    append(.task(!item.hasPrefix("[ ] "), String(item.dropFirst(4))))
+                } else {
+                    append(.bulletItem(item))
+                }
                 index += 1
                 continue
             }
@@ -237,6 +318,8 @@ private enum MarkdownBlockParser {
             while index < lines.count {
                 let nextTrimmed = lines[index].trimmingCharacters(in: .whitespaces)
                 if nextTrimmed.isEmpty
+                    || tableHeader(at: index) != nil
+                    || nextTrimmed.hasPrefix("+ ")
                     || nextTrimmed.hasPrefix("#")
                     || nextTrimmed.hasPrefix("```")
                     || nextTrimmed.hasPrefix(">")
@@ -248,7 +331,19 @@ private enum MarkdownBlockParser {
                 paraLines.append(lines[index])
                 index += 1
             }
-            append(.paragraph(paraLines.joined(separator: "\n")))
+            let paragraph = paraLines.joined(separator: "\n") as NSString
+            var start = 0
+            func emitText(until end: Int) {
+                let text = paragraph.substring(with: NSRange(location: start, length: end - start))
+                    .trimmingCharacters(in: .newlines)
+                if !text.isEmpty { append(.paragraph(text)) }
+            }
+            for match in imagePattern.matches(in: paragraph as String, range: NSRange(location: 0, length: paragraph.length)) {
+                emitText(until: match.range.location)
+                append(.image(paragraph.substring(with: match.range(at: 1)), paragraph.substring(with: match.range(at: 2))))
+                start = NSMaxRange(match.range)
+            }
+            emitText(until: paragraph.length)
         }
 
         return blocks
@@ -260,5 +355,48 @@ private enum MarkdownBlockParser {
         let rest = line.dropFirst(hashes.count)
         guard rest.first == " " else { return nil }
         return (hashes.count, String(rest.dropFirst()).trimmingCharacters(in: .whitespaces))
+    }
+}
+
+private struct MarkdownImage: View {
+    let alt: String
+    let path: String
+    let directory: URL?
+    @State private var loadRemote = false
+    @State private var local: NSImage?
+
+    private var fallback: some View {
+        Label(alt.isEmpty ? "Image unavailable" : alt, systemImage: "photo")
+            .foregroundStyle(.secondary)
+    }
+
+    var body: some View {
+        if let url = URL(string: path), ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
+            if loadRemote {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFit().accessibilityLabel(alt)
+                    } else if phase.error != nil {
+                        fallback
+                    } else {
+                        ProgressView()
+                    }
+                }
+            } else {
+                Button("Load image from \(url.host ?? "") · \(alt)") { loadRemote = true }
+            }
+        } else if let local {
+            Image(nsImage: local).resizable().scaledToFit().accessibilityLabel(alt)
+        } else {
+            fallback.task {
+                guard let directory, !path.contains("://") else { return }
+                let url = URL(fileURLWithPath: path.removingPercentEncoding ?? path, relativeTo: directory)
+                let data = await Task.detached { () -> Data? in
+                    guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
+                    return try? Data(contentsOf: url, options: .mappedIfSafe)
+                }.value
+                local = data.flatMap { NSImage(data: $0) }
+            }
+        }
     }
 }

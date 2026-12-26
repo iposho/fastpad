@@ -124,11 +124,11 @@ struct ContentView: View {
             case .editor:
                 editor
             case .preview:
-                MarkdownPreviewView(markdown: tab.content, baseFontSize: session.fontSize)
+                MarkdownPreviewView(markdown: tab.content, baseFontSize: session.fontSize, directory: tab.fileURL?.deletingLastPathComponent())
             case .split:
                 HSplitView {
                     editor.frame(minWidth: 260)
-                    MarkdownPreviewView(markdown: tab.content, baseFontSize: session.fontSize)
+                    MarkdownPreviewView(markdown: tab.content, baseFontSize: session.fontSize, directory: tab.fileURL?.deletingLastPathComponent())
                         .frame(minWidth: 260)
                 }
             }
@@ -137,11 +137,11 @@ struct ContentView: View {
             case .editor:
                 editor
             case .preview:
-                CSVPreviewView(csvText: tab.content, fontSize: session.fontSize)
+                CSVPreviewView(csvText: tab.content, fontSize: session.fontSize).id(tab.id)
             case .split:
                 HSplitView {
                     editor.frame(minWidth: 260)
-                    CSVPreviewView(csvText: tab.content, fontSize: session.fontSize)
+                    CSVPreviewView(csvText: tab.content, fontSize: session.fontSize).id(tab.id)
                         .frame(minWidth: 260)
                 }
             }
