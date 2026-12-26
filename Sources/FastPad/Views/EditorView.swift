@@ -56,6 +56,8 @@ final class LineNumberRulerView: NSRulerView {
         ]
         let currentLine = textView.lineIndex(for: textView.selectedRange().location)
         let inset = textView.textContainerOrigin
+        let editorFont = textView.font
+        let baselineOffset = textView.appliedBaselineOffset
 
         layoutManager.enumerateLineFragments(forGlyphRange: glyphRange) { fragmentRect, _, _, range, _ in
             let charIndex = layoutManager.characterIndexForGlyph(at: range.location)
@@ -71,9 +73,16 @@ final class LineNumberRulerView: NSRulerView {
                 NSPoint(x: 0, y: fragmentRect.origin.y + inset.y),
                 from: textView
             )
+            let drawY: CGFloat
+            if let editorFont {
+                let editorBaselineFromTop = fragmentRect.height + editorFont.descender - baselineOffset
+                drawY = point.y + editorBaselineFromTop - font.ascender
+            } else {
+                drawY = point.y + (fragmentRect.height - size.height) / 2
+            }
             let drawRect = NSRect(
                 x: 2,
-                y: point.y + (fragmentRect.height - size.height) / 2,
+                y: drawY,
                 width: self.ruleThickness - 8,
                 height: size.height
             )
@@ -89,6 +98,7 @@ final class FastPadTextView: NSTextView, NSTextStorageDelegate {
     var highlightedFormat: DocumentFormat?
     var syncedRevision = 0
     var appliedWordWrap: Bool?
+    var appliedBaselineOffset: CGFloat = 0
 
     // MARK: Line index
 
@@ -850,17 +860,24 @@ struct EditorView: NSViewRepresentable {
         func applyTypography(to textView: FastPadTextView, key: TypographyKey) {
             let font = EditorFont.resolve(name: key.fontName, size: key.fontSize)
             let spaceWidth = (" " as NSString).size(withAttributes: [.font: font]).width
+            let naturalLineHeight = font.ascender - font.descender + font.leading
+            let targetLineHeight = ceil(naturalLineHeight * key.lineHeightMultiple)
+            let baselineOffset = max(0, (targetLineHeight - naturalLineHeight) / 2)
+
             let paragraphStyle = NSMutableParagraphStyle()
-            paragraphStyle.lineHeightMultiple = key.lineHeightMultiple
+            paragraphStyle.minimumLineHeight = targetLineHeight
+            paragraphStyle.maximumLineHeight = targetLineHeight
             paragraphStyle.defaultTabInterval = max(8, spaceWidth * CGFloat(key.tabWidth))
             paragraphStyle.tabStops = []
 
             textView.font = font
+            textView.appliedBaselineOffset = baselineOffset
             textView.defaultParagraphStyle = paragraphStyle
             textView.typingAttributes = [
                 .font: font,
                 .foregroundColor: NSColor.labelColor,
-                .paragraphStyle: paragraphStyle
+                .paragraphStyle: paragraphStyle,
+                .baselineOffset: baselineOffset
             ]
 
             if let storage = textView.textStorage, storage.length > 0 {
@@ -870,6 +887,7 @@ struct EditorView: NSViewRepresentable {
                 storage.addAttribute(.font, value: font, range: fullRange)
                 storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: fullRange)
                 storage.addAttribute(.paragraphStyle, value: paragraphStyle, range: fullRange)
+                storage.addAttribute(.baselineOffset, value: baselineOffset, range: fullRange)
                 storage.endEditing()
                 textView.setSelectedRange(savedSelection)
             }
