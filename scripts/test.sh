@@ -17,6 +17,6 @@ run() { "$TMP/tests" "$1" "$TMP/work" | tee -a "$TMP/log" }
 for step in typeAndDie afterDie restore corrupt; do run $step; done
 echo '{garbage' > "$FASTPAD_SESSION_DIR/manifest.json"
 rm -f "$FASTPAD_SESSION_DIR/manifest.backup.json"
-for step in afterCorrupt afterClose final text logs editor; do run $step; done
+for step in afterCorrupt afterClose final closed reopened text logs editor; do run $step; done
 if grep -q FAIL "$TMP/log"; then echo "ЕСТЬ ПАДЕНИЯ"; exit 1; fi
 echo "Все проверки прошли"

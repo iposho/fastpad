@@ -14,7 +14,7 @@ enum DocumentFormat: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .plainText: return "Plain Text"
+        case .plainText: return L10n.tr("Plain Text", "Простой текст")
         case .markdown:  return "Markdown"
         case .json:      return "JSON"
         case .yaml:      return "YAML"
@@ -50,9 +50,9 @@ enum ViewMode: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .editor:  return "Editor"
-        case .split:   return "Split"
-        case .preview: return "Preview"
+        case .editor:  return L10n.tr("Editor", "Редактор")
+        case .split:   return L10n.tr("Split", "Рядом")
+        case .preview: return L10n.tr("Preview", "Просмотр")
         }
     }
 
@@ -74,9 +74,9 @@ enum AppTheme: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .system: return "System"
-        case .light:  return "Light"
-        case .dark:   return "Dark"
+        case .system: return L10n.tr("System", "Системная")
+        case .light:  return L10n.tr("Light", "Светлая")
+        case .dark:   return L10n.tr("Dark", "Тёмная")
         }
     }
 
@@ -128,9 +128,9 @@ enum AutoSaveMode: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .off:         return "Выключено"
-        case .onFocusLost: return "При переключении вкладки или программы"
-        case .afterDelay:  return "Через секунду после ввода"
+        case .off:         return L10n.tr("Off", "Выключено")
+        case .onFocusLost: return L10n.tr("On tab or app switch", "При переключении вкладки или программы")
+        case .afterDelay:  return L10n.tr("One second after typing", "Через секунду после ввода")
         }
     }
 }
@@ -161,6 +161,7 @@ struct SessionManifest: Codable {
     var showInMenuBar: Bool = false
     var theme: AppTheme
     var autoSave: AutoSaveMode = .off
+    var recentlyClosed: [TabMetadata] = []
 
     init(
         version: Int = 1,
@@ -173,7 +174,8 @@ struct SessionManifest: Codable {
         useSpacesForTab: Bool = true,
         showInMenuBar: Bool = false,
         theme: AppTheme,
-        autoSave: AutoSaveMode = .off
+        autoSave: AutoSaveMode = .off,
+        recentlyClosed: [TabMetadata] = []
     ) {
         self.version = version
         self.activeTabID = activeTabID
@@ -186,6 +188,7 @@ struct SessionManifest: Codable {
         self.showInMenuBar = showInMenuBar
         self.theme = theme
         self.autoSave = autoSave
+        self.recentlyClosed = recentlyClosed
     }
 
     init(from decoder: Decoder) throws {
@@ -201,6 +204,7 @@ struct SessionManifest: Codable {
         showInMenuBar = try container.decodeIfPresent(Bool.self, forKey: .showInMenuBar) ?? false
         theme = try container.decodeIfPresent(AppTheme.self, forKey: .theme) ?? .system
         autoSave = try container.decodeIfPresent(AutoSaveMode.self, forKey: .autoSave) ?? .off
+        recentlyClosed = try container.decodeIfPresent([TabMetadata].self, forKey: .recentlyClosed) ?? []
     }
 }
 
@@ -213,7 +217,7 @@ enum EditorFont {
     }
 
     static func displayName(for fontName: String) -> String {
-        if fontName.isEmpty { return "System Mono (SF Mono)" }
+        if fontName.isEmpty { return L10n.tr("System Mono (SF Mono)", "Системный моно (SF Mono)") }
         return fontName
     }
 
@@ -262,7 +266,7 @@ final class TabDocument: ObservableObject, Identifiable {
 
     init(
         id: UUID = UUID(),
-        title: String = "Untitled",
+        title: String = TabDocument.untitledBase,
         fileURL: URL? = nil,
         format: DocumentFormat = .plainText,
         viewMode: ViewMode = .editor,
@@ -282,6 +286,12 @@ final class TabDocument: ObservableObject, Identifiable {
         self.cursorLength = cursorLength
         self.isDirty = isDirty
         self.updatedAt = updatedAt
+    }
+
+    /// Название нового черновика. Сохранённые сессии могут хранить «Untitled», поэтому узнаём оба.
+    nonisolated static var untitledBase: String { L10n.tr("Untitled", "Без имени") }
+    nonisolated static func isUntitled(_ title: String) -> Bool {
+        title.hasPrefix("Untitled") || title.hasPrefix("Без имени")
     }
 
     private var counts: (lines: Int, characters: Int) {

@@ -64,6 +64,13 @@ final class SessionManager: ObservableObject {
     private var removedBufferIDs = Set<UUID>()
     private var isRestoring = false
 
+    /// Недавно закрытые вкладки, новые в конце. Тексты лежат в closed/<UUID>.txt и переживают перезапуск.
+    @Published private(set) var recentlyClosed: [TabMetadata] = []
+    static let recentlyClosedLimit = 20
+    private var pendingClosedContent: [UUID: String] = [:]
+    private var removedClosedIDs = Set<UUID>()
+    private let closedDirectory: URL
+
     private let sessionDirectory: URL
     private let buffersDirectory: URL
     private let manifestURL: URL
@@ -80,6 +87,7 @@ final class SessionManager: ObservableObject {
                 .appendingPathComponent("Session", isDirectory: true)
         }
         self.buffersDirectory = sessionDirectory.appendingPathComponent("buffers", isDirectory: true)
+        self.closedDirectory = sessionDirectory.appendingPathComponent("closed", isDirectory: true)
         self.manifestURL = sessionDirectory.appendingPathComponent("manifest.json")
         self.backupURL = sessionDirectory.appendingPathComponent("manifest.backup.json")
 
@@ -124,6 +132,9 @@ final class SessionManager: ObservableObject {
             showInMenuBar = manifest.showInMenuBar
             theme = manifest.theme
             autoSaveMode = manifest.autoSave
+            recentlyClosed = manifest.recentlyClosed.filter {
+                $0.fileURL != nil || FileManager.default.fileExists(atPath: closedFileURL(for: $0.id).path)
+            }
         }
 
         var restoredTabs: [TabDocument] = []
@@ -159,7 +170,7 @@ final class SessionManager: ObservableObject {
         Log.info("restore tabs=\(restoredTabs.count) recovered=\(recovered.count) manifest=\(manifest != nil) autosave=\(autoSaveMode.rawValue)")
 
         if restoredTabs.isEmpty {
-            let doc = TabDocument(title: "Untitled")
+            let doc = TabDocument(title: TabDocument.untitledBase)
             restoredTabs = [doc]
             dirtyBufferIDs.insert(doc.id)
         }
@@ -187,7 +198,7 @@ final class SessionManager: ObservableObject {
                   let content = try? String(contentsOf: url, encoding: .utf8),
                   !content.isEmpty
             else { continue }
-            result.append(TabDocument(id: id, title: "Recovered \(result.count + 1)", content: content))
+            result.append(TabDocument(id: id, title: "\(L10n.tr("Recovered", "Восстановлено")) \(result.count + 1)", content: content))
         }
         return result
     }
@@ -329,8 +340,15 @@ final class SessionManager: ObservableObject {
             useSpacesForTab: useSpacesForTab,
             showInMenuBar: showInMenuBar,
             theme: theme,
-            autoSave: autoSaveMode
+            autoSave: autoSaveMode,
+            recentlyClosed: recentlyClosed
         )
+
+        let closedWrites = pendingClosedContent
+        let closedRemoved = removedClosedIDs
+        pendingClosedContent.removeAll()
+        removedClosedIDs.removeAll()
+        let closedDir = self.closedDirectory
 
         let ids = dirtyBufferIDs
         let removed = removedBufferIDs
@@ -339,6 +357,7 @@ final class SessionManager: ObservableObject {
 
         let buffers = tabs.filter { ids.contains($0.id) }.map { (bufferFileURL(for: $0.id), $0.content) }
         let obsolete = removed.map { bufferFileURL(for: $0) }
+        let obsoleteClosed = closedRemoved.map { closedFileURL(for: $0) }
         let manifestURL = self.manifestURL
         let backupURL = self.backupURL
         let buffersDir = self.buffersDirectory
@@ -349,6 +368,12 @@ final class SessionManager: ObservableObject {
                 for (url, content) in buffers {
                     try content.write(to: url, atomically: true, encoding: .utf8)
                 }
+                if !closedWrites.isEmpty {
+                    try FileManager.default.createDirectory(at: closedDir, withIntermediateDirectories: true)
+                    for (id, content) in closedWrites {
+                        try content.write(to: closedDir.appendingPathComponent("\(id.uuidString).txt"), atomically: true, encoding: .utf8)
+                    }
+                }
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
                 let encoded = try encoder.encode(manifest)
@@ -357,7 +382,7 @@ final class SessionManager: ObservableObject {
                 }
                 try encoded.write(to: manifestURL, options: .atomic)
                 // Буферы закрытых вкладок удаляем только после того, как манифест о них забыл.
-                for url in obsolete {
+                for url in obsolete + obsoleteClosed {
                     try? FileManager.default.removeItem(at: url)
                 }
                 return nil
@@ -372,6 +397,10 @@ final class SessionManager: ObservableObject {
             if message != nil {
                 self.dirtyBufferIDs.formUnion(ids)
                 self.removedBufferIDs.formUnion(removed)
+                self.removedClosedIDs.formUnion(closedRemoved)
+                for (id, content) in closedWrites where self.recentlyClosed.contains(where: { $0.id == id }) {
+                    self.pendingClosedContent[id] = self.pendingClosedContent[id] ?? content
+                }
             }
             if self.persistenceError != message {
                 if message == nil { Log.info("session write recovered") }
@@ -394,6 +423,10 @@ final class SessionManager: ObservableObject {
     /// Короткий случайный номер вкладки для журнала вместо названия.
     private func tag(_ tab: TabDocument) -> String { String(tab.id.uuidString.prefix(8)) }
 
+    private func closedFileURL(for id: UUID) -> URL {
+        closedDirectory.appendingPathComponent("\(id.uuidString).txt")
+    }
+
     private func bufferFileURL(for id: UUID) -> URL {
         buffersDirectory.appendingPathComponent("\(id.uuidString).txt")
     }
@@ -401,8 +434,9 @@ final class SessionManager: ObservableObject {
     // MARK: - Tab Management
 
     func createNewTab(format: DocumentFormat = .plainText) {
-        let untitledCount = tabs.filter { $0.fileURL == nil && $0.title.hasPrefix("Untitled") }.count
-        let title = untitledCount == 0 ? "Untitled" : "Untitled \(untitledCount + 1)"
+        let untitledCount = tabs.filter { $0.fileURL == nil && TabDocument.isUntitled($0.title) }.count
+        let base = TabDocument.untitledBase
+        let title = untitledCount == 0 ? base : "\(base) \(untitledCount + 1)"
         let tab = TabDocument(title: title, format: format)
         tabs.append(tab)
         activeTabID = tab.id
@@ -414,11 +448,13 @@ final class SessionManager: ObservableObject {
 
     var confirmClose: (TabDocument) -> CloseChoice = { tab in
         let alert = NSAlert()
-        alert.messageText = "Сохранить «\(tab.title)» перед закрытием?"
-        alert.informativeText = "Если не сохранить, несохранённый текст пропадёт."
-        alert.addButton(withTitle: "Сохранить")
-        alert.addButton(withTitle: "Не сохранять")
-        alert.addButton(withTitle: "Отмена")
+        alert.messageText = L10n.tr("Save “\(tab.title)” before closing?", "Сохранить «\(tab.title)» перед закрытием?")
+        alert.informativeText = L10n.tr(
+            "If you don’t save, the closed tab stays in Recently Closed (⇧⌘T) for a while.",
+            "Если не сохранять, закрытая вкладка какое-то время останется в «Недавно закрытых» (⇧⌘T).")
+        alert.addButton(withTitle: L10n.tr("Save", "Сохранить"))
+        alert.addButton(withTitle: L10n.tr("Don’t Save", "Не сохранять"))
+        alert.addButton(withTitle: L10n.tr("Cancel", "Отмена"))
         switch alert.runModal() {
         case .alertFirstButtonReturn:  return .save
         case .alertSecondButtonReturn: return .discard
@@ -428,10 +464,12 @@ final class SessionManager: ObservableObject {
 
     var confirmOverwrite: (TabDocument) -> Bool = { tab in
         let alert = NSAlert()
-        alert.messageText = "«\(tab.title)» изменён на диске"
-        alert.informativeText = "Другая программа изменила или удалила файл. Записать поверх вашу версию?"
-        alert.addButton(withTitle: "Отмена")
-        alert.addButton(withTitle: "Перезаписать")
+        alert.messageText = L10n.tr("“\(tab.title)” changed on disk", "«\(tab.title)» изменён на диске")
+        alert.informativeText = L10n.tr(
+            "Another app changed or deleted the file. Overwrite it with your version?",
+            "Другая программа изменила или удалила файл. Записать поверх вашу версию?")
+        alert.addButton(withTitle: L10n.tr("Cancel", "Отмена"))
+        alert.addButton(withTitle: L10n.tr("Overwrite", "Перезаписать"))
         return alert.runModal() == .alertSecondButtonReturn
     }
 
@@ -460,15 +498,105 @@ final class SessionManager: ObservableObject {
         validationWork[id] = nil
         dirtyBufferIDs.remove(id)
         removedBufferIDs.insert(id)
+        rememberClosed(removed)
 
         if tabs.isEmpty {
-            let fresh = TabDocument(title: "Untitled")
+            let fresh = TabDocument(title: TabDocument.untitledBase)
             tabs = [fresh]
             dirtyBufferIDs.insert(fresh.id)
             activeTabID = fresh.id
         } else if activeTabID == id {
             activeTabID = tabs[min(index, tabs.count - 1)].id
         }
+        scheduleSave()
+    }
+
+    /// Запоминает закрытую вкладку. Пустые черновики не запоминаем: возвращать нечего.
+    private func rememberClosed(_ tab: TabDocument) {
+        let isBlankDraft = tab.fileURL == nil && tab.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard !isBlankDraft else { return }
+        recentlyClosed.append(tab.toMetadata())
+        pendingClosedContent[tab.id] = tab.content
+        removedClosedIDs.remove(tab.id)
+        while recentlyClosed.count > Self.recentlyClosedLimit {
+            let old = recentlyClosed.removeFirst()
+            pendingClosedContent[old.id] = nil
+            removedClosedIDs.insert(old.id)
+        }
+    }
+
+    /// Возвращает закрытую вкладку; без аргумента последнюю.
+    func reopenClosedTab(id: UUID? = nil) {
+        guard let index = id.flatMap({ id in recentlyClosed.firstIndex { $0.id == id } }) ?? recentlyClosed.indices.last else { return }
+        let meta = recentlyClosed.remove(at: index)
+        let stored = pendingClosedContent.removeValue(forKey: meta.id)
+            ?? (try? String(contentsOf: closedFileURL(for: meta.id), encoding: .utf8))
+        removedClosedIDs.insert(meta.id)
+
+        var content = stored ?? ""
+        var isDirty = meta.isDirty
+        var fileModifiedAt = meta.fileModifiedAt
+        var encoding = meta.encoding ?? .utf8
+        if let url = meta.fileURL, !isDirty {
+            if let existing = tabs.first(where: { $0.fileURL == url }) {
+                activeTabID = existing.id
+                scheduleSave()
+                return
+            }
+            if let (fresh, info) = TextFile.read(url) {
+                content = fresh
+                encoding = info
+                fileModifiedAt = modificationDate(of: url)
+            } else {
+                // Файл пропал: текст остался только у нас.
+                isDirty = true
+            }
+        }
+        let doc = TabDocument(
+            title: meta.title,
+            fileURL: meta.fileURL,
+            format: meta.format,
+            viewMode: meta.format.supportsPreview ? meta.viewMode : .editor,
+            content: content,
+            cursorLocation: min(meta.cursorLocation, content.utf16.count),
+            cursorLength: 0,
+            isDirty: isDirty
+        )
+        doc.fileModifiedAt = fileModifiedAt
+        doc.encoding = encoding
+        revalidate(doc)
+        tabs.append(doc)
+        dirtyBufferIDs.insert(doc.id)
+        activeTabID = doc.id
+        Log.info("reopen closed tab=\(tag(doc)) left=\(recentlyClosed.count)")
+        scheduleSave()
+    }
+
+    func clearRecentlyClosed() {
+        for meta in recentlyClosed { removedClosedIDs.insert(meta.id) }
+        recentlyClosed.removeAll()
+        pendingClosedContent.removeAll()
+        scheduleSave()
+    }
+
+    /// Переключение по кругу: +1 вправо, -1 влево.
+    func selectAdjacentTab(_ step: Int) {
+        guard tabs.count > 1, let current = tabs.firstIndex(where: { $0.id == activeTabID }) else { return }
+        activeTabID = tabs[(current + step + tabs.count) % tabs.count].id
+    }
+
+    /// ⌘1…⌘8 открывают вкладку с этим номером, ⌘9 последнюю, как в браузерах.
+    func selectTab(number: Int) {
+        guard number >= 1, !tabs.isEmpty else { return }
+        activeTabID = (number == 9 ? tabs.last! : tabs[min(number, tabs.count) - 1]).id
+    }
+
+    func moveTab(id: UUID, before targetID: UUID) {
+        guard id != targetID,
+              let from = tabs.firstIndex(where: { $0.id == id }),
+              let to = tabs.firstIndex(where: { $0.id == targetID }) else { return }
+        let tab = tabs.remove(at: from)
+        tabs.insert(tab, at: to)
         scheduleSave()
     }
 
@@ -544,7 +672,7 @@ final class SessionManager: ObservableObject {
                let only = tabs.first,
                only.fileURL == nil,
                only.content.isEmpty,
-               only.title.hasPrefix("Untitled") {
+               TabDocument.isUntitled(only.title) {
                 only.title = url.lastPathComponent
                 only.fileURL = url
                 only.format = format
@@ -580,8 +708,8 @@ final class SessionManager: ObservableObject {
 
     var reportUnreadable: (URL) -> Void = { url in
         let alert = NSAlert()
-        alert.messageText = "Не удалось открыть «\(url.lastPathComponent)»"
-        alert.informativeText = "Файл не читается или это не текст."
+        alert.messageText = L10n.tr("Can’t open “\(url.lastPathComponent)”", "Не удалось открыть «\(url.lastPathComponent)»")
+        alert.informativeText = L10n.tr("The file can’t be read or isn’t text.", "Файл не читается или это не текст.")
         alert.runModal()
     }
 
@@ -602,10 +730,10 @@ final class SessionManager: ObservableObject {
 
     var confirmConvertToUTF8: (TabDocument) -> Bool = { tab in
         let alert = NSAlert()
-        alert.messageText = "Часть символов не влезает в \(tab.encoding.displayName)"
-        alert.informativeText = "Сохранить «\(tab.title)» в UTF-8?"
-        alert.addButton(withTitle: "Сохранить в UTF-8")
-        alert.addButton(withTitle: "Отмена")
+        alert.messageText = L10n.tr("Some characters don’t fit in \(tab.encoding.displayName)", "Часть символов не влезает в \(tab.encoding.displayName)")
+        alert.informativeText = L10n.tr("Save “\(tab.title)” as UTF-8?", "Сохранить «\(tab.title)» в UTF-8?")
+        alert.addButton(withTitle: L10n.tr("Save as UTF-8", "Сохранить в UTF-8"))
+        alert.addButton(withTitle: L10n.tr("Cancel", "Отмена"))
         return alert.runModal() == .alertFirstButtonReturn
     }
 

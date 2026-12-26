@@ -22,7 +22,10 @@ The point of it: type something, quit or reboot without saving, and find it all 
 
 ### Editing
 - **Tabs** — each keeps its own undo history and scroll position; double-click to rename drafts.
-- **Drag & Drop** — drop files from Finder onto the window to open them.
+- **Open from Finder** — Open With, double click, or drop files on the window or the Dock icon.
+- **Reopen closed tabs** — `⇧⌘T` brings back the last closed tab; the last 20, including discarded drafts, are kept across restarts.
+- **Many tabs** — the strip scrolls, an overflow menu lists all tabs, drag to reorder. `⌃Tab` / `⌃⇧Tab` and `⌘1`–`⌘9` switch tabs.
+- **English and Russian** interface, following the system language.
 - **Encodings** — UTF-8 (with or without BOM), UTF-16, Windows-1251, KOI8-R, CP866, Windows-1252. Files are saved back in their own encoding; a wrong guess can be fixed from the status bar.
 - **Syntax Highlighting** for JSON, YAML, Log and Markdown.
 - **JSON & YAML Validation** with line numbers; **Pretty Print** and **Minify** JSON without reordering keys, undoable.
@@ -85,6 +88,9 @@ Both scripts use the macOS 26.5 SDK when present, because Command Line Tools wit
 | `⌘O` | Open File |
 | `⌘S` / `⇧⌘S` | Save / Save As |
 | `⌘W` | Close Tab |
+| `⇧⌘T` | Reopen Closed Tab |
+| `⌃Tab` / `⌃⇧Tab` | Next / Previous Tab |
+| `⌘1`–`⌘9` | Go to Tab (`⌘9` is the last) |
 | `⌘F` | Find |
 | `⌘+` / `⌘-` / `⌘0` | Increase / Decrease / Reset Font Size |
 | `⌘,` | Settings |
@@ -100,7 +106,8 @@ Sources/FastPad/
 ├── FastPadApp.swift             # App entry, menus, menu bar icon, window lifecycle
 ├── Models/TabModel.swift        # Tabs, formats, themes, session manifest
 ├── Services/
-│   ├── SessionManager.swift     # Hot exit, auto save, open/save, conflicts
+│   ├── SessionManager.swift     # Hot exit, auto save, open/save, conflicts, closed tabs
+│   ├── L10n.swift               # English/Russian UI strings
 │   ├── TextFile.swift           # Encoding detection and writing
 │   ├── Log.swift                # Anonymized rotating log
 │   ├── JSONFormatter.swift      # JSON formatting, JSON/YAML validation

@@ -8,10 +8,10 @@ enum JSONFormatter {
         var errorDescription: String? {
             switch self {
             case .invalidEncoding:
-                return "Unable to encode text as UTF-8."
+                return L10n.tr("Unable to encode text as UTF-8.", "Не удалось закодировать текст в UTF-8.")
             case .invalidJSON(let message, let line):
                 if let line {
-                    return "Line \(line): \(message)"
+                    return L10n.tr("Line \(line): \(message)", "Строка \(line): \(message)")
                 }
                 return message
             }
@@ -91,7 +91,7 @@ enum JSONFormatter {
 
         do {
             _ = try parseObject(from: text)
-            return .valid("Valid JSON")
+            return .valid(L10n.tr("Valid JSON", "JSON корректен"))
         } catch let error as FormatError {
             if case .invalidJSON(let message, let line) = error {
                 return .invalid(message: message, line: line)
@@ -178,14 +178,14 @@ enum FormatValidator {
 
             let leadingSpaces = line.prefix(while: { $0 == " " || $0 == "\t" })
             if leadingSpaces.contains("\t") {
-                return .invalid(message: "Tab character in indentation", line: lineNum)
+                return .invalid(message: L10n.tr("Tab character in indentation", "Табуляция в отступе"), line: lineNum)
             }
 
             if hasUnclosedQuote(in: stripYAMLComment(stripped)) {
-                return .invalid(message: "Unclosed quote", line: lineNum)
+                return .invalid(message: L10n.tr("Unclosed quote", "Не закрыта кавычка"), line: lineNum)
             }
         }
-        return .valid("YAML OK")
+        return .valid(L10n.tr("YAML OK", "YAML в порядке"))
     }
 
     private static func stripYAMLComment(_ line: String) -> String {

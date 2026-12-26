@@ -59,10 +59,10 @@ struct ContentView: View {
     @ViewBuilder
     private var toolbarActionButtons: some View {
         // Значки выровнены по центрам. Папка нарисована мельче остальных, поэтому она чуть крупнее.
-        toolbarButton("folder", help: "Open File (⌘O)", size: 14) {
+        toolbarButton("folder", help: L10n.tr("Open File (⌘O)", "Открыть файл (⌘O)"), size: 14) {
             session.openFilePanel()
         }
-        toolbarButton("square.and.arrow.down", help: "Save (⌘S)", nudge: -0.5) {
+        toolbarButton("square.and.arrow.down", help: L10n.tr("Save (⌘S)", "Сохранить (⌘S)"), nudge: -0.5) {
             session.saveActiveTab()
         }
         // Слева действия с файлом, справа настройки приложения.
@@ -70,10 +70,10 @@ struct ContentView: View {
             .fill(Color(nsColor: .separatorColor))
             .frame(width: 1, height: 14)
             .padding(.horizontal, 4)
-        toolbarButton(session.theme.iconName, help: "Theme: \(session.theme.displayName)") {
+        toolbarButton(session.theme.iconName, help: L10n.tr("Theme: \(session.theme.displayName)", "Тема: \(session.theme.displayName)")) {
             session.cycleTheme()
         }
-        toolbarButton("gearshape", help: "Settings (⌘,)") {
+        toolbarButton("gearshape", help: L10n.tr("Settings (⌘,)", "Настройки (⌘,)")) {
             SettingsWindowController.shared.show()
         }
     }
@@ -184,16 +184,16 @@ private struct CompactToolbarView: View {
                 }
                 .buttonStyle(.plain)
                 .onHover { isHoveringPath = $0 }
-                .help("Copy file path")
+                .help(L10n.tr("Copy file path", "Копировать путь к файлу"))
             }
 
             if tab.format == .json {
-                Button("Pretty Print") {
+                Button(L10n.tr("Pretty Print", "Форматировать")) {
                     session.formatActiveJSON(minify: false)
                 }
                 .controlSize(.small)
 
-                Button("Minify") {
+                Button(L10n.tr("Minify", "Свернуть")) {
                     session.formatActiveJSON(minify: true)
                 }
                 .controlSize(.small)
@@ -206,7 +206,7 @@ private struct CompactToolbarView: View {
                     ForEach(ViewMode.allCases) { mode in
                         let isActive = tab.viewMode == mode
                         let icon = tab.format == .csv && mode == .preview ? "tablecells" : mode.iconName
-                        let label = tab.format == .csv && mode == .preview ? "Table" : mode.displayName
+                        let label = tab.format == .csv && mode == .preview ? L10n.tr("Table", "Таблица") : mode.displayName
 
                         Button {
                             session.setViewMode(mode, for: tab)

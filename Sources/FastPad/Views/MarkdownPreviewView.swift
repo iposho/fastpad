@@ -13,7 +13,7 @@ struct MarkdownPreviewView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 if blocks.isEmpty {
-                    Text("Empty document")
+                    Text(L10n.tr("Empty document", "Пустой документ"))
                         .foregroundColor(.secondary)
                         .italic()
                 } else {
@@ -50,7 +50,7 @@ struct MarkdownPreviewView: View {
         case .codeBlock(let language, let code):
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text(language.isEmpty ? "code" : language)
+                    Text(language.isEmpty ? L10n.tr("code", "код") : language)
                         .font(.caption.monospaced())
                         .foregroundColor(.secondary)
                     Spacer()
@@ -62,7 +62,7 @@ struct MarkdownPreviewView: View {
                             .font(.caption)
                     }
                     .buttonStyle(.borderless)
-                    .help("Copy code")
+                    .help(L10n.tr("Copy code", "Копировать код"))
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)

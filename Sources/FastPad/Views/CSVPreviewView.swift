@@ -12,7 +12,7 @@ struct CSVPreviewView: View {
         let table = parsed
         if table.rows.isEmpty {
             VStack {
-                Text("No CSV data")
+                Text(L10n.tr("No CSV data", "Нет данных CSV"))
                     .foregroundColor(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
