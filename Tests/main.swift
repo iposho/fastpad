@@ -1,0 +1,152 @@
+import AppKit
+import SwiftUI
+let args = CommandLine.arguments
+let work = URL(fileURLWithPath: args[2])
+func check(_ ok: Bool, _ name: String) { print(ok ? "PASS" : "FAIL", name) }
+func pump(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+
+MainActor.assumeIsolated {
+    let m = SessionManager.shared
+    let file = work.appendingPathComponent("a.txt")
+    @MainActor func type(_ t: TabDocument, _ s: String) { t.content = s; m.markContentChanged(for: t) }
+    func disk() -> String { (try? String(contentsOf: file, encoding: .utf8)) ?? "<none>" }
+    func external(_ s: String) { pump(0.05); try! s.write(to: file, atomically: true, encoding: .utf8) }
+
+    switch args[1] {
+    case "typeAndDie":
+        // печатаем непрерывно чаще дебаунса и умираем без сохранения (kill -9, паника)
+        let t = m.activeTab!
+        for i in 1...15 { type(t, String(repeating: "x", count: i)); pump(0.1) }
+        _exit(0)
+    case "afterDie":
+        check(m.activeTab!.content.count >= 10, "непрерывный набор пишется на диск (\(m.activeTab!.content.count)/15)")
+        try! "disk v1".write(to: file, atomically: true, encoding: .utf8)
+        m.openFiles(urls: [file])
+        m.createNewTab(); type(m.activeTab!, "черновик")
+        m.saveAllImmediately()
+    case "restore":
+        check(m.tabs.map(\.content) == [String(repeating: "x", count: m.tabs[0].content.count), "disk v1", "черновик"], "вкладки и черновик восстановлены")
+        external("disk v2")
+        m.reloadExternalChanges()
+        check(m.tabs[1].content == "disk v2", "чистая вкладка подхватывает внешнее изменение")
+        type(m.tabs[1], "моя правка"); external("disk v3")
+        var asked = false
+        m.confirmOverwrite = { _ in asked = true; return false }
+        m.save(m.tabs[1])
+        check(asked && disk() == "disk v3", "⌘S не затирает чужие изменения без спроса")
+        m.autoSaveMode = .onFocusLost; m.autoSaveAll()
+        check(disk() == "disk v3", "автосохранение не трогает конфликт")
+        m.autoSaveMode = .off
+        m.confirmOverwrite = { _ in true }; m.save(m.tabs[1])
+        check(disk() == "моя правка" && !m.tabs[1].isDirty, "перезапись после согласия")
+        m.confirmClose = { _ in .cancel }; m.closeTab(id: m.tabs[2].id)
+        check(m.tabs.count == 3, "отмена закрытия сохраняет черновик")
+        m.autoSaveMode = .onFocusLost
+        type(m.tabs[1], "focus"); m.activeTabID = m.tabs[1].id; m.activeTabID = m.tabs[0].id
+        check(disk() == "focus", "автосохранение при переключении вкладки")
+        m.autoSaveMode = .afterDelay
+        type(m.tabs[1], "delayed"); pump(1.6)
+        check(disk() == "delayed", "автосохранение после паузы")
+        m.saveAllImmediately()
+    case "corrupt":
+        check(m.autoSaveMode == .afterDelay, "настройка переживает перезапуск")
+        m.saveAllImmediately()
+    case "afterCorrupt":
+        check(m.tabs.contains { $0.content == "черновик" }, "битый манифест: черновик не потерян")
+        m.confirmClose = { _ in .discard }
+        for t in m.tabs { m.closeTab(id: t.id) }
+        m.saveAllImmediately()
+    case "afterClose":
+        check(m.tabs.count == 1 && m.tabs[0].content.isEmpty, "закрытые вкладки не воскресают")
+        type(m.tabs[0], "важное")
+        try! FileManager.default.removeItem(at: work.appendingPathComponent("s/buffers"))
+        try! "file".write(to: work.appendingPathComponent("s/buffers"), atomically: true, encoding: .utf8)
+        check(!m.saveAllImmediately() && m.persistenceError != nil, "ошибка записи не глотается")
+        try! FileManager.default.removeItem(at: work.appendingPathComponent("s/buffers"))
+        check(m.saveAllImmediately() && m.persistenceError == nil, "повторная запись после ошибки")
+    case "final":
+        check(m.tabs[0].content == "важное", "текст на месте после восстановления записи")
+    case "logs":
+        Log.flush()
+        let all = ((try? FileManager.default.contentsOfDirectory(atPath: Log.directory.path)) ?? [])
+            .map { (try? String(contentsOf: Log.directory.appendingPathComponent($0), encoding: .utf8)) ?? "" }.joined()
+        check(all.contains("launch") && all.contains("restore") && all.contains("open format=") && all.contains("session write failed"), "события попадают в лог")
+        let secrets = ["черновик", "важное", "моя правка", "a.txt", "cp1251", "bom.txt", "bin.dat", "Привет", "Untitled", work.lastPathComponent, "/var/", "/Users/"]
+        let leaked = secrets.filter(all.contains)
+        check(leaked.isEmpty, "в логе нет текста, имён и путей \(leaked)")
+        for i in 0..<30_000 { Log.info("filler \(i) " + String(repeating: "x", count: 40)) }
+        Log.flush()
+        let files = try! FileManager.default.contentsOfDirectory(atPath: Log.directory.path)
+        let sizes = files.map { (try! FileManager.default.attributesOfItem(atPath: Log.directory.appendingPathComponent($0).path))[.size] as! Int }
+        check(files.count == Log.fileCount && sizes.allSatisfy { $0 <= Log.maxBytes }, "ротация держит 3 файла по 512 КБ")
+    case "editor":
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: ContentView().environmentObject(m))
+        @MainActor func editor() -> FastPadTextView {
+            pump(0.3)
+            func find(_ v: NSView) -> FastPadTextView? {
+                (v as? FastPadTextView) ?? v.subviews.lazy.compactMap(find).first
+            }
+            return find(window.contentView!)!
+        }
+        @MainActor func insert(_ s: String) {
+            let v = editor()
+            v.insertText(s, replacementRange: v.selectedRange()); v.breakUndoCoalescing(); pump(0.1)
+        }
+        m.createNewTab(); let first = m.activeTab!; insert("первая")
+        m.createNewTab(); let second = m.activeTab!; insert("вторая")
+        m.activeTabID = first.id
+        check(editor().string == "первая", "редактор переключается между вкладками")
+        editor().undoManager?.undo(); pump(0.2)
+        check(first.content == "" && second.content == "вторая", "отмена после переключения касается только своей вкладки")
+        editor().undoManager?.redo(); pump(0.2)
+        check(first.content == "первая", "повтор работает")
+
+        m.createNewTab(format: .json); let j = m.activeTab!
+        insert(#"{"b":1,"a":2}"#)
+        m.formatActiveJSON(minify: false)
+        check(editor().string.contains("\n"), "Pretty Print виден в редакторе")
+        editor().undoManager?.undo(); pump(0.2)
+        check(j.content == #"{"b":1,"a":2}"#, "Pretty Print отменяется")
+
+        let big = work.appendingPathComponent("big.log")
+        try! String(repeating: "2026-01-01 10:00:00 INFO request handled ok\n", count: 220_000).write(to: big, atomically: true, encoding: .utf8)
+        var start = Date(); m.openFiles(urls: [big]); _ = editor()
+        print("открытие 10 МБ, с:", String(format: "%.2f", Date().timeIntervalSince(start) - 0.3))
+        let v = editor(); v.setSelectedRange(NSRange(location: 0, length: 0))
+        start = Date()
+        for _ in 0..<20 { v.insertText("x", replacementRange: v.selectedRange()); window.displayIfNeeded(); _ = m.activeTab!.lineCount; _ = m.activeTab!.cursorLineAndColumn; RunLoop.main.run(until: Date()) }
+        let perKey = Date().timeIntervalSince(start) / 20 * 1000
+        print("набор в 10 МБ, мс на символ:", String(format: "%.0f", perKey))
+        check(perKey < 100, "набор в большом файле отзывчив")
+    default:
+        let json = #"{"b":1.50,"a":[],"c":{"z":"x, {y}: \"q\"","d":12345678901234567890}}"#
+        let pretty = try! JSONFormatter.prettyPrint(json)
+        check(pretty.range(of: "\"b\"")!.lowerBound < pretty.range(of: "\"a\"")!.lowerBound, "JSON: порядок ключей сохранён")
+        check(try! JSONFormatter.minify(pretty) == json, "JSON: значения не меняются")
+
+        let legacy = work.appendingPathComponent("cp1251.txt")
+        let russian = "Привет, это обычный русский текст в старой кодировке.\nВторая строка."
+        try! russian.data(using: .windowsCP1251)!.write(to: legacy)
+        m.openFiles(urls: [legacy])
+        let t = m.activeTab!
+        check(t.content == russian && t.encoding.encoding == .windowsCP1251, "CP1251 открывается")
+        type(t, russian + " Ещё"); m.save(t)
+        check((try! Data(contentsOf: legacy)) == (russian + " Ещё").data(using: .windowsCP1251)!, "CP1251 сохраняется в той же кодировке")
+        type(t, "emoji 🙂"); m.confirmConvertToUTF8 = { _ in false }
+        check(!m.save(t), "без согласия в UTF-8 не переводит")
+
+        let bom = work.appendingPathComponent("bom.txt")
+        let bytes = Data([0xEF, 0xBB, 0xBF]) + Data("a".utf8)
+        try! bytes.write(to: bom)
+        m.openFiles(urls: [bom]); m.save(m.activeTab!)
+        check(m.activeTab!.content == "a" && (try! Data(contentsOf: bom)) == bytes, "BOM сохраняется")
+
+        let binary = work.appendingPathComponent("bin.dat")
+        try! Data([0, 1, 2, 0]).write(to: binary)
+        var refused = false; m.reportUnreadable = { _ in refused = true }
+        m.openFiles(urls: [binary])
+        check(refused, "о нечитаемом файле сообщается")
+    }
+}

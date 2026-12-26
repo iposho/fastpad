@@ -19,27 +19,70 @@ enum JSONFormatter {
     }
 
     static func prettyPrint(_ text: String) throws -> String {
-        let obj = try parseObject(from: text)
-        let data = try JSONSerialization.data(
-            withJSONObject: obj,
-            options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        )
-        guard let result = String(data: data, encoding: .utf8) else {
-            throw FormatError.invalidEncoding
-        }
-        return result
+        _ = try parseObject(from: text)
+        return reformat(text, pretty: true)
     }
 
     static func minify(_ text: String) throws -> String {
-        let obj = try parseObject(from: text)
-        let data = try JSONSerialization.data(
-            withJSONObject: obj,
-            options: [.withoutEscapingSlashes]
-        )
-        guard let result = String(data: data, encoding: .utf8) else {
-            throw FormatError.invalidEncoding
+        _ = try parseObject(from: text)
+        return reformat(text, pretty: false)
+    }
+
+    /// Меняет только пробелы между токенами: порядок ключей, числа и строки остаются как были.
+    /// Текст должен быть уже проверенным JSON.
+    private static func reformat(_ text: String, pretty: Bool) -> String {
+        let input = Array(text.utf8)
+        var out: [UInt8] = []
+        out.reserveCapacity(input.count)
+        var depth = 0
+        var inString = false
+        var escaped = false
+        var justOpened = false
+
+        func newline() {
+            guard pretty else { return }
+            out.append(0x0A)
+            out.append(contentsOf: repeatElement(0x20, count: depth * 2))
         }
-        return result
+
+        for byte in input {
+            if inString {
+                out.append(byte)
+                if escaped { escaped = false }
+                else if byte == UInt8(ascii: "\\") { escaped = true }
+                else if byte == UInt8(ascii: "\"") { inString = false }
+                continue
+            }
+            switch byte {
+            case 0x20, 0x09, 0x0A, 0x0D:
+                continue
+            case UInt8(ascii: "}"), UInt8(ascii: "]"):
+                depth -= 1
+                if !justOpened { newline() }
+                justOpened = false
+                out.append(byte)
+                continue
+            default:
+                break
+            }
+            if justOpened { newline(); justOpened = false }
+            switch byte {
+            case UInt8(ascii: "{"), UInt8(ascii: "["):
+                out.append(byte)
+                depth += 1
+                justOpened = true
+            case UInt8(ascii: ","):
+                out.append(byte)
+                newline()
+            case UInt8(ascii: ":"):
+                out.append(byte)
+                if pretty { out.append(0x20) }
+            default:
+                if byte == UInt8(ascii: "\"") { inString = true }
+                out.append(byte)
+            }
+        }
+        return String(decoding: out, as: UTF8.self)
     }
 
     static func validate(_ text: String) -> ValidationStatus {

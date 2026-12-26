@@ -4,6 +4,9 @@ import AppKit
 final class FastPadTextView: NSTextView {
     var tabWidth: Int = 4
     var useSpacesForTab: Bool = true
+    var lastTypography: EditorView.TypographyKey?
+    var highlightedFormat: DocumentFormat?
+    var syncedRevision = 0
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
         if !droppedFileURLs(from: sender).isEmpty {
@@ -117,10 +120,77 @@ struct EditorView: NSViewRepresentable {
         Coordinator(self)
     }
 
-    func makeNSView(context: Context) -> NSScrollView {
+    func makeNSView(context: Context) -> NSView {
+        let container = NSView()
+        attach(to: container, coordinator: context.coordinator)
+        return container
+    }
+
+    func updateNSView(_ container: NSView, context: Context) {
+        context.coordinator.parent = self
+        attach(to: container, coordinator: context.coordinator)
+    }
+
+    /// Показывает в контейнере редактор активной вкладки, создавая его при первом обращении.
+    private func attach(to container: NSView, coordinator: Coordinator) {
+        let isNew = tab.editorView == nil
+        let scrollView = tab.editorView ?? makeEditor()
+        tab.editorView = scrollView
+        guard let textView = scrollView.documentView as? FastPadTextView else { return }
+
+        textView.delegate = coordinator
+        textView.tabWidth = tabWidth
+        textView.useSpacesForTab = useSpacesForTab
+
+        let swapped = scrollView.superview !== container
+        if swapped {
+            container.subviews.forEach { $0.removeFromSuperview() }
+            scrollView.frame = container.bounds
+            scrollView.autoresizingMask = [.width, .height]
+            container.addSubview(scrollView)
+            coordinator.observeScrolling(of: scrollView)
+        }
+
+        var needsHighlight = swapped || textView.highlightedFormat != tab.format
+        let key = TypographyKey(fontName: fontName, fontSize: fontSize, lineHeightMultiple: lineHeightMultiple, tabWidth: tabWidth)
+
+        if isNew {
+            coordinator.isProgrammaticUpdate = true
+            textView.string = tab.content
+            coordinator.applyTypography(to: textView, key: key)
+            let range = coordinator.clampedRange(location: tab.cursorLocation, length: tab.cursorLength, in: tab.content)
+            textView.setSelectedRange(range)
+            coordinator.isProgrammaticUpdate = false
+            DispatchQueue.main.async { textView.scrollRangeToVisible(range) }
+        } else if !coordinator.isEditingFromTextView && textView.syncedRevision != tab.revision && textView.string != tab.content {
+            // Форматирование или изменение снаружи: заменяем так, чтобы это можно было отменить.
+            coordinator.replaceText(of: textView, with: tab.content)
+            coordinator.applyTypography(to: textView, key: key)
+            textView.setSelectedRange(coordinator.clampedRange(location: tab.cursorLocation, length: 0, in: tab.content))
+            needsHighlight = true
+        }
+        textView.syncedRevision = tab.revision
+        if textView.lastTypography != key {
+            coordinator.applyTypography(to: textView, key: key)
+        }
+
+        if needsHighlight {
+            textView.highlightedFormat = tab.format
+            DispatchQueue.main.async {
+                SyntaxHighlighter.highlight(textView: textView, format: textView.highlightedFormat ?? .plainText)
+            }
+        }
+        if swapped {
+            DispatchQueue.main.async { textView.window?.makeFirstResponder(textView) }
+        }
+    }
+
+    private func makeEditor() -> NSScrollView {
         // Явный TextKit 1 стек гарантирует стабильный NSLayoutManager на macOS 13+
         let textStorage = NSTextStorage()
         let layoutManager = NSLayoutManager()
+        // Раскладывать только нужную часть текста, а не весь файл.
+        layoutManager.allowsNonContiguousLayout = true
         textStorage.addLayoutManager(layoutManager)
 
         let textContainer = NSTextContainer(
@@ -157,9 +227,6 @@ struct EditorView: NSViewRepresentable {
         textView.textContainerInset = NSSize(width: 14, height: 14)
         textView.tabWidth = tabWidth
         textView.useSpacesForTab = useSpacesForTab
-        let font = EditorFont.resolve(name: fontName, size: fontSize)
-        textView.font = font
-        textView.delegate = context.coordinator
 
         let scrollView = NSScrollView()
         scrollView.documentView = textView
@@ -169,74 +236,7 @@ struct EditorView: NSViewRepresentable {
         scrollView.borderType = .noBorder
         scrollView.drawsBackground = true
         scrollView.backgroundColor = .textBackgroundColor
-
-        context.coordinator.textView = textView
-        context.coordinator.applyTypography(to: textView, fontName: fontName, fontSize: fontSize, lineHeightMultiple: lineHeightMultiple, tabWidth: tabWidth)
-        context.coordinator.loadTab(tab, into: textView, fontName: fontName, fontSize: fontSize, lineHeightMultiple: lineHeightMultiple, tabWidth: tabWidth)
-
         return scrollView
-    }
-
-    func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        context.coordinator.parent = self
-        guard let textView = context.coordinator.textView else { return }
-
-        textView.tabWidth = tabWidth
-        textView.useSpacesForTab = useSpacesForTab
-
-        let styleKey = TypographyKey(
-            fontName: fontName,
-            fontSize: fontSize,
-            lineHeightMultiple: lineHeightMultiple,
-            tabWidth: tabWidth
-        )
-        if context.coordinator.lastTypography != styleKey {
-            context.coordinator.applyTypography(
-                to: textView,
-                fontName: fontName,
-                fontSize: fontSize,
-                lineHeightMultiple: lineHeightMultiple,
-                tabWidth: tabWidth
-            )
-        }
-
-        if context.coordinator.loadedTabID != tab.id {
-            context.coordinator.loadTab(
-                tab,
-                into: textView,
-                fontName: fontName,
-                fontSize: fontSize,
-                lineHeightMultiple: lineHeightMultiple,
-                tabWidth: tabWidth
-            )
-            return
-        }
-
-        if !context.coordinator.isEditingFromTextView && textView.string != tab.content {
-            context.coordinator.isProgrammaticUpdate = true
-            textView.string = tab.content
-            context.coordinator.applyTypography(
-                to: textView,
-                fontName: fontName,
-                fontSize: fontSize,
-                lineHeightMultiple: lineHeightMultiple,
-                tabWidth: tabWidth
-            )
-            let clampedRange = context.coordinator.clampedRange(
-                location: tab.cursorLocation,
-                length: tab.cursorLength,
-                in: tab.content
-            )
-            textView.setSelectedRange(clampedRange)
-            context.coordinator.isProgrammaticUpdate = false
-            SyntaxHighlighter.highlight(textView: textView, format: tab.format)
-            return
-        }
-
-        if context.coordinator.loadedFormat != tab.format {
-            context.coordinator.loadedFormat = tab.format
-            SyntaxHighlighter.highlight(textView: textView, format: tab.format)
-        }
     }
 
     struct TypographyKey: Equatable {
@@ -246,34 +246,61 @@ struct EditorView: NSViewRepresentable {
         let tabWidth: Int
     }
 
+    @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: EditorView
-        weak var textView: FastPadTextView?
-        var loadedTabID: UUID?
-        var loadedFormat: DocumentFormat?
-        var lastTypography: TypographyKey?
         var isEditingFromTextView = false
         var isProgrammaticUpdate = false
         private var highlightWorkItem: DispatchWorkItem?
+        private var scrollObserver: NSObjectProtocol?
 
         init(_ parent: EditorView) {
             self.parent = parent
         }
 
-        func applyTypography(
-            to textView: FastPadTextView,
-            fontName: String,
-            fontSize: CGFloat,
-            lineHeightMultiple: CGFloat,
-            tabWidth: Int
-        ) {
-            let font = EditorFont.resolve(name: fontName, size: fontSize)
-            let spaceWidth = (" " as NSString).size(withAttributes: [.font: font]).width
-            let tabInterval = max(8, spaceWidth * CGFloat(tabWidth))
+        deinit {
+            if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
+        }
 
+        func undoManager(for view: NSTextView) -> UndoManager? {
+            parent.tab.undoManager
+        }
+
+        /// Подсвечивается только видимая часть, поэтому при прокрутке подсвечиваем заново.
+        func observeScrolling(of scrollView: NSScrollView) {
+            if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
+            scrollView.contentView.postsBoundsChangedNotifications = true
+            scrollObserver = NotificationCenter.default.addObserver(
+                forName: NSView.boundsDidChangeNotification,
+                object: scrollView.contentView,
+                queue: .main
+            ) { [weak self, weak scrollView] _ in
+                MainActor.assumeIsolated {
+                    guard let textView = scrollView?.documentView as? FastPadTextView else { return }
+                    self?.scheduleHighlight(for: textView, delay: 0.05)
+                }
+            }
+        }
+
+        func replaceText(of textView: NSTextView, with text: String) {
+            guard let storage = textView.textStorage else { return }
+            let fullRange = NSRange(location: 0, length: storage.length)
+            isProgrammaticUpdate = true
+            textView.breakUndoCoalescing()
+            if textView.shouldChangeText(in: fullRange, replacementString: text) {
+                storage.replaceCharacters(in: fullRange, with: text)
+                textView.didChangeText()
+            }
+            textView.breakUndoCoalescing()
+            isProgrammaticUpdate = false
+        }
+
+        func applyTypography(to textView: FastPadTextView, key: TypographyKey) {
+            let font = EditorFont.resolve(name: key.fontName, size: key.fontSize)
+            let spaceWidth = (" " as NSString).size(withAttributes: [.font: font]).width
             let paragraphStyle = NSMutableParagraphStyle()
-            paragraphStyle.lineHeightMultiple = lineHeightMultiple
-            paragraphStyle.defaultTabInterval = tabInterval
+            paragraphStyle.lineHeightMultiple = key.lineHeightMultiple
+            paragraphStyle.defaultTabInterval = max(8, spaceWidth * CGFloat(key.tabWidth))
             paragraphStyle.tabStops = []
 
             textView.font = font
@@ -289,56 +316,12 @@ struct EditorView: NSViewRepresentable {
                 let fullRange = NSRange(location: 0, length: storage.length)
                 storage.beginEditing()
                 storage.addAttribute(.font, value: font, range: fullRange)
+                storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: fullRange)
                 storage.addAttribute(.paragraphStyle, value: paragraphStyle, range: fullRange)
                 storage.endEditing()
                 textView.setSelectedRange(savedSelection)
             }
-
-            lastTypography = TypographyKey(
-                fontName: fontName,
-                fontSize: fontSize,
-                lineHeightMultiple: lineHeightMultiple,
-                tabWidth: tabWidth
-            )
-        }
-
-        @MainActor
-        func loadTab(
-            _ tab: TabDocument,
-            into textView: FastPadTextView,
-            fontName: String,
-            fontSize: CGFloat,
-            lineHeightMultiple: CGFloat,
-            tabWidth: Int
-        ) {
-            isProgrammaticUpdate = true
-            loadedTabID = tab.id
-            loadedFormat = tab.format
-
-            textView.string = tab.content
-            applyTypography(
-                to: textView,
-                fontName: fontName,
-                fontSize: fontSize,
-                lineHeightMultiple: lineHeightMultiple,
-                tabWidth: tabWidth
-            )
-            textView.undoManager?.removeAllActions()
-
-            let range = clampedRange(
-                location: tab.cursorLocation,
-                length: tab.cursorLength,
-                in: tab.content
-            )
-            textView.setSelectedRange(range)
-            textView.scrollRangeToVisible(range)
-            isProgrammaticUpdate = false
-
-            SyntaxHighlighter.highlight(textView: textView, format: tab.format)
-
-            DispatchQueue.main.async {
-                textView.window?.makeFirstResponder(textView)
-            }
+            textView.lastTypography = key
         }
 
         func clampedRange(location: Int, length: Int, in text: String) -> NSRange {
@@ -349,14 +332,18 @@ struct EditorView: NSViewRepresentable {
         }
 
         func textDidChange(_ notification: Notification) {
-            guard !isProgrammaticUpdate, let textView = notification.object as? NSTextView else { return }
+            guard !isProgrammaticUpdate, let textView = notification.object as? FastPadTextView else { return }
 
             isEditingFromTextView = true
-            parent.tab.content = textView.string
+            // Строка из NSTextView лениво мостится из NSString, и любой проход по ней очень медленный.
+            // Через Data получается родная UTF-8 строка.
+            let data = textView.textStorage?.mutableString.data(using: String.Encoding.utf8.rawValue) ?? Data()
+            parent.tab.content = String(decoding: data, as: UTF8.self)
+            textView.syncedRevision = parent.tab.revision
             parent.onContentChanged()
             isEditingFromTextView = false
 
-            scheduleHighlight(for: textView, format: parent.tab.format)
+            scheduleHighlight(for: textView, delay: 0)
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
@@ -364,19 +351,14 @@ struct EditorView: NSViewRepresentable {
             parent.onCursorChanged(textView.selectedRange())
         }
 
-        private func scheduleHighlight(for textView: NSTextView, format: DocumentFormat) {
+        private func scheduleHighlight(for textView: FastPadTextView, delay: TimeInterval) {
             highlightWorkItem?.cancel()
-            let isLarge = textView.string.count > 40_000
-            if !isLarge {
-                SyntaxHighlighter.highlight(textView: textView, format: format)
-                return
-            }
             let item = DispatchWorkItem { [weak textView] in
                 guard let textView else { return }
-                SyntaxHighlighter.highlight(textView: textView, format: format)
+                SyntaxHighlighter.highlight(textView: textView, format: textView.highlightedFormat ?? .plainText)
             }
             highlightWorkItem = item
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
         }
     }
 }

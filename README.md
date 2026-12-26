@@ -8,13 +8,17 @@ A minimal native macOS text editor built with Swift, SwiftUI, and AppKit (TextKi
 
 ## Features
 
-- **Hot Exit** — automatically saves all open tabs, unsaved drafts, cursor positions, and preferences to `~/Library/Application Support/com.local.FastPad/Session/` with debounced atomic writes and synchronous flush on quit. Never shows a "Save changes?" dialog.
+- **Hot Exit** — automatically saves all open tabs, unsaved drafts, cursor positions, and preferences to `~/Library/Application Support/com.local.FastPad/Session/` with debounced atomic writes and synchronous flush on quit. Quitting never asks "Save changes?"; closing a tab with unsaved text does. Survives a damaged manifest (falls back to the previous one and recovers orphaned drafts).
+- **Auto Save** — optional writing of changes to the files themselves: off (default), on tab or app switch, or one second after typing. Files changed by other programs are never overwritten silently.
 - **Tabs** — create (`⌘T`), close (`⌘W`), and double-click to rename untitled tabs.
 - **Drag & Drop** — drop files from Finder directly onto the window (including over existing text) to open them in tabs.
 - **Syntax Highlighting** — lightweight regex-based highlighting for JSON, YAML, Log, and Markdown using `NSLayoutManager` temporary attributes (preserves the undo stack).
 - **JSON & YAML Validation** — live status bar indicator with line numbers for syntax errors; Pretty Print (`⇧⌘J`) and Minify (`⌥⌘J`) for JSON.
 - **Markdown & CSV Preview** — Editor, Split, and Preview/Table modes with RFC-4180 CSV parsing and native Markdown rendering.
 - **File Path Copy** — click the file path in the contextual bar to copy it to the clipboard.
+- **Encodings** — UTF-8 (with or without BOM), UTF-16, Windows-1251, KOI8-R, CP866, Windows-1252; files are saved back in their own encoding.
+- **Debug Log** — `~/Library/Logs/FastPad/`, rotated (3 × 512 KB). No document text, file names, paths or tab titles.
+- **Open at Login** — optional, in Settings.
 - **Find Bar** — native macOS incremental search (`⌘F`).
 - **Settings (`⌘,`)** — System / Light / Dark theme, monospaced font family, font size (`10–32 pt`), line height, and indentation (`Spaces` vs `Tabs`, width `2 / 4 / 8`).
 
@@ -25,59 +29,18 @@ A minimal native macOS text editor built with Swift, SwiftUI, and AppKit (TextKi
 
 ## Build & Run
 
-Compile directly with `swiftc` and package as a local `.app` bundle:
-
 ```bash
-mkdir -p build/FastPad.app/Contents/MacOS build/FastPad.app/Contents/Resources
-cp Resources/AppIcon.icns build/FastPad.app/Contents/Resources/AppIcon.icns
-
-find Sources/FastPad -name '*.swift' | xargs swiftc \
-  -swift-version 5 \
-  -target arm64-apple-macosx13.0 \
-  -sdk "$(xcrun --show-sdk-path)" \
-  -framework SwiftUI \
-  -framework AppKit \
-  -framework UniformTypeIdentifiers \
-  -o build/FastPad.app/Contents/MacOS/FastPad
-```
-
-> **Note:** On macOS 26/27 Command Line Tools without full Xcode, pass `-sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk` if the default SDK requires the `SwiftUIMacros` plugin.
-
-Create `build/FastPad.app/Contents/Info.plist`, sign ad-hoc, and launch:
-
-```bash
-cat > build/FastPad.app/Contents/Info.plist <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleExecutable</key>
-    <string>FastPad</string>
-    <key>CFBundleIdentifier</key>
-    <string>com.local.FastPad</string>
-    <key>CFBundleName</key>
-    <string>FastPad</string>
-    <key>CFBundleDisplayName</key>
-    <string>FastPad</string>
-    <key>CFBundleIconFile</key>
-    <string>AppIcon</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
-    <key>CFBundleVersion</key>
-    <string>1</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>13.0</string>
-    <key>NSHighResolutionCapable</key>
-    <true/>
-</dict>
-</plist>
-PLIST
-
-codesign --force --sign - build/FastPad.app
+scripts/build.sh
 open build/FastPad.app
 ```
+
+Tests (restart, crash, conflict, encoding and formatting scenarios):
+
+```bash
+scripts/test.sh
+```
+
+Both scripts use the macOS 26.5 SDK when present, because Command Line Tools without full Xcode may lack the `SwiftUIMacros` plugin in the default SDK. Override with `SDK=/path/to.sdk`.
 
 ## Keyboard Shortcuts
 

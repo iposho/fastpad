@@ -119,6 +119,22 @@ enum ValidationStatus: Equatable {
     case invalid(message: String, line: Int?)
 }
 
+enum AutoSaveMode: String, Codable, CaseIterable, Identifiable {
+    case off
+    case onFocusLost
+    case afterDelay
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .off:         return "Выключено"
+        case .onFocusLost: return "При переключении вкладки или программы"
+        case .afterDelay:  return "Через секунду после ввода"
+        }
+    }
+}
+
 struct TabMetadata: Codable, Identifiable {
     let id: UUID
     var title: String
@@ -129,6 +145,8 @@ struct TabMetadata: Codable, Identifiable {
     var cursorLength: Int
     var isDirty: Bool
     var updatedAt: Date
+    var fileModifiedAt: Date?
+    var encoding: TextEncodingInfo?
 }
 
 struct SessionManifest: Codable {
@@ -142,6 +160,7 @@ struct SessionManifest: Codable {
     var useSpacesForTab: Bool = true
     var showInMenuBar: Bool = false
     var theme: AppTheme
+    var autoSave: AutoSaveMode = .off
 
     init(
         version: Int = 1,
@@ -153,7 +172,8 @@ struct SessionManifest: Codable {
         tabWidth: Int = 4,
         useSpacesForTab: Bool = true,
         showInMenuBar: Bool = false,
-        theme: AppTheme
+        theme: AppTheme,
+        autoSave: AutoSaveMode = .off
     ) {
         self.version = version
         self.activeTabID = activeTabID
@@ -165,6 +185,7 @@ struct SessionManifest: Codable {
         self.useSpacesForTab = useSpacesForTab
         self.showInMenuBar = showInMenuBar
         self.theme = theme
+        self.autoSave = autoSave
     }
 
     init(from decoder: Decoder) throws {
@@ -179,6 +200,7 @@ struct SessionManifest: Codable {
         useSpacesForTab = try container.decodeIfPresent(Bool.self, forKey: .useSpacesForTab) ?? true
         showInMenuBar = try container.decodeIfPresent(Bool.self, forKey: .showInMenuBar) ?? false
         theme = try container.decodeIfPresent(AppTheme.self, forKey: .theme) ?? .system
+        autoSave = try container.decodeIfPresent(AutoSaveMode.self, forKey: .autoSave) ?? .off
     }
 }
 
@@ -220,12 +242,23 @@ final class TabDocument: ObservableObject, Identifiable {
     @Published var fileURL: URL?
     @Published var format: DocumentFormat
     @Published var viewMode: ViewMode
-    @Published var content: String
+    @Published var content: String {
+        didSet { cachedCounts = nil; revision += 1 }
+    }
     @Published var cursorLocation: Int
     @Published var cursorLength: Int
     @Published var isDirty: Bool
     @Published var validationStatus: ValidationStatus = .none
     @Published var updatedAt: Date
+    /// Дата изменения файла на диске на момент последнего чтения или записи.
+    var fileModifiedAt: Date?
+    var encoding: TextEncodingInfo = .utf8
+    /// Растёт при каждом изменении текста: так редактор узнаёт о переменах, не сравнивая мегабайты.
+    private(set) var revision = 0
+    /// У каждой вкладки свои редактор и история отмены.
+    let undoManager = UndoManager()
+    var editorView: NSScrollView?
+    private var cachedCounts: (lines: Int, characters: Int)?
 
     init(
         id: UUID = UUID(),
@@ -251,28 +284,37 @@ final class TabDocument: ObservableObject, Identifiable {
         self.updatedAt = updatedAt
     }
 
-    var lineCount: Int {
-        guard !content.isEmpty else { return 1 }
-        var count = 1
-        for scalar in content.unicodeScalars where scalar == "\n" {
-            count += 1
+    private var counts: (lines: Int, characters: Int) {
+        if let cachedCounts { return cachedCounts }
+        var lines = 1
+        var scalars = 0
+        for byte in content.utf8 {
+            if byte == 0x0A { lines += 1 }
+            if byte & 0xC0 != 0x80 { scalars += 1 }
         }
-        return count
+        // Точный подсчёт графем на мегабайтах слишком дорог.
+        let characters = content.utf8.count > 500_000 ? scalars : content.count
+        cachedCounts = (lines, characters)
+        return (lines, characters)
     }
 
-    var characterCount: Int {
-        content.count
-    }
+    var lineCount: Int { counts.lines }
+
+    var characterCount: Int { counts.characters }
 
     var cursorLineAndColumn: (line: Int, column: Int) {
         let utf16 = content.utf16
-        let clampedOffset = min(max(0, cursorLocation), utf16.count)
-        let targetIndex = utf16.index(utf16.startIndex, offsetBy: clampedOffset)
-        let prefix = String(content[..<targetIndex])
-        let lines = prefix.split(separator: "\n", omittingEmptySubsequences: false)
-        let line = max(1, lines.count)
-        let col = (lines.last?.count ?? 0) + 1
-        return (line, col)
+        var line = 1
+        var column = 1
+        for unit in utf16.prefix(max(0, cursorLocation)) {
+            if unit == 0x0A {
+                line += 1
+                column = 1
+            } else if !(0xDC00...0xDFFF).contains(unit) {
+                column += 1
+            }
+        }
+        return (line, column)
     }
 
     func toMetadata() -> TabMetadata {
@@ -285,7 +327,9 @@ final class TabDocument: ObservableObject, Identifiable {
             cursorLocation: cursorLocation,
             cursorLength: cursorLength,
             isDirty: isDirty,
-            updatedAt: updatedAt
+            updatedAt: updatedAt,
+            fileModifiedAt: fileModifiedAt,
+            encoding: encoding
         )
     }
 }

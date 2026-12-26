@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @EnvironmentObject private var session: SessionManager
     @State private var isDropTargeted = false
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,6 +42,9 @@ struct ContentView: View {
                     toolbarActionButtons
                 }
             }
+        }
+        .onAppear {
+            MainWindow.open = { openWindow(id: MainWindow.id) }
         }
         .overlay(
             RoundedRectangle(cornerRadius: 4)

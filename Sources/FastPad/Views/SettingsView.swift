@@ -1,14 +1,51 @@
 import SwiftUI
 import AppKit
+import ServiceManagement
 
 struct SettingsView: View {
     @EnvironmentObject private var session: SessionManager
+
+    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginError: String?
 
     private let tabWidthOptions = [2, 4, 8]
     private let lineHeightOptions: [CGFloat] = [1.0, 1.15, 1.2, 1.35, 1.5, 1.8]
 
     var body: some View {
         Form {
+            Section("Сохранение") {
+                Picker("Автосохранение в файл", selection: $session.autoSaveMode) {
+                    ForEach(AutoSaveMode.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+                Text("Черновики и несохранённые правки переживают выход и перезагрузку всегда. Эта настройка дополнительно записывает изменения в сами открытые файлы.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            Section("Запуск") {
+                Toggle("Открывать при входе в систему", isOn: Binding(
+                    get: { opensAtLogin },
+                    set: { setOpensAtLogin($0) }
+                ))
+                if let loginError {
+                    Text(loginError)
+                        .font(.caption)
+                        .foregroundColor(.red)
+                }
+            }
+
+            Section("Отладка") {
+                Button("Показать логи в Finder") {
+                    Log.flush()
+                    NSWorkspace.shared.activateFileViewerSelecting([Log.current])
+                }
+                Text("Без текста, названий и путей файлов. Не больше 1,5 МБ.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             Section("Тема оформления") {
                 Picker("Тема", selection: $session.theme) {
                     ForEach(AppTheme.allCases) { theme in
@@ -93,7 +130,22 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 540)
+        .frame(width: 460, height: 640)
         .preferredColorScheme(session.theme.colorScheme)
+        .onAppear { opensAtLogin = SMAppService.mainApp.status == .enabled }
+    }
+
+    private func setOpensAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            loginError = nil
+        } catch {
+            loginError = error.localizedDescription
+        }
+        opensAtLogin = SMAppService.mainApp.status == .enabled
     }
 }

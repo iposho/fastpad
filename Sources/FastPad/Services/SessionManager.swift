@@ -8,8 +8,22 @@ final class SessionManager: ObservableObject {
 
     @Published var tabs: [TabDocument] = []
     @Published var activeTabID: UUID? {
-        didSet { scheduleSave() }
+        didSet {
+            if autoSaveMode != .off, oldValue != activeTabID,
+               let previous = tabs.first(where: { $0.id == oldValue }) {
+                autoSave(previous)
+            }
+            scheduleSave()
+        }
     }
+    @Published var autoSaveMode: AutoSaveMode = .off {
+        didSet {
+            if !isRestoring { autoSaveAll() }
+            scheduleSave()
+        }
+    }
+    /// Текст последней ошибки записи сессии; nil, если всё сохранено.
+    @Published var persistenceError: String?
     @Published var fontSize: CGFloat = 13 {
         didSet { scheduleSave() }
     }
@@ -43,98 +57,236 @@ final class SessionManager: ObservableObject {
     }
 
     private let ioQueue = DispatchQueue(label: "com.fastpad.session.io", qos: .utility)
-    private let debounceInterval: TimeInterval = 0.4
+    private let saveInterval: TimeInterval = 0.4
     private var saveWorkItem: DispatchWorkItem?
+    private var autoSaveWorkItem: DispatchWorkItem?
     private var dirtyBufferIDs = Set<UUID>()
+    private var removedBufferIDs = Set<UUID>()
     private var isRestoring = false
 
     private let sessionDirectory: URL
     private let buffersDirectory: URL
     private let manifestURL: URL
+    private let backupURL: URL
 
     private init() {
         let fm = FileManager.default
-        let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let bundleID = Bundle.main.bundleIdentifier ?? "com.local.FastPad"
-        self.sessionDirectory = appSupport.appendingPathComponent(bundleID, isDirectory: true)
-            .appendingPathComponent("Session", isDirectory: true)
+        if let override = ProcessInfo.processInfo.environment["FASTPAD_SESSION_DIR"] {
+            self.sessionDirectory = URL(fileURLWithPath: override, isDirectory: true)
+        } else {
+            let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            let bundleID = Bundle.main.bundleIdentifier ?? "com.local.FastPad"
+            self.sessionDirectory = appSupport.appendingPathComponent(bundleID, isDirectory: true)
+                .appendingPathComponent("Session", isDirectory: true)
+        }
         self.buffersDirectory = sessionDirectory.appendingPathComponent("buffers", isDirectory: true)
         self.manifestURL = sessionDirectory.appendingPathComponent("manifest.json")
+        self.backupURL = sessionDirectory.appendingPathComponent("manifest.backup.json")
 
         try? fm.createDirectory(at: buffersDirectory, withIntermediateDirectories: true)
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+        Log.info("launch version=\(version) os=\(ProcessInfo.processInfo.operatingSystemVersionString)")
         restoreSession()
     }
 
     // MARK: - Hot Exit Restoration
 
+    private func readManifest(at url: URL) -> SessionManifest? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(SessionManifest.self, from: data)
+    }
+
+    /// Основной манифест, а если он битый, то предыдущий. Битый файл откладывается в сторону, а не затирается.
+    private func loadManifest() -> SessionManifest? {
+        if let manifest = readManifest(at: manifestURL) { return manifest }
+        let fm = FileManager.default
+        if fm.fileExists(atPath: manifestURL.path) {
+            let stamp = Int(Date().timeIntervalSince1970)
+            let aside = sessionDirectory.appendingPathComponent("manifest.corrupt-\(stamp).json")
+            try? fm.moveItem(at: manifestURL, to: aside)
+            Log.error("restore manifest unreadable, moved aside")
+        }
+        let backup = readManifest(at: backupURL)
+        if backup != nil { Log.warn("restore using backup manifest") }
+        return backup
+    }
+
     private func restoreSession() {
         isRestoring = true
-        defer { isRestoring = false }
+        let manifest = loadManifest()
 
-        guard
-            let data = try? Data(contentsOf: manifestURL),
-            let manifest = try? JSONDecoder().decode(SessionManifest.self, from: data),
-            !manifest.tabs.isEmpty
-        else {
-            createInitialTab()
-            return
+        if let manifest {
+            fontSize = min(max(manifest.fontSize, 10), 32)
+            fontName = manifest.fontName
+            lineHeightMultiple = min(max(manifest.lineHeightMultiple, 1.0), 2.0)
+            tabWidth = [2, 4, 8].contains(manifest.tabWidth) ? manifest.tabWidth : 4
+            useSpacesForTab = manifest.useSpacesForTab
+            showInMenuBar = manifest.showInMenuBar
+            theme = manifest.theme
+            autoSaveMode = manifest.autoSave
         }
 
-        self.fontSize = min(max(manifest.fontSize, 10), 32)
-        self.fontName = manifest.fontName
-        self.lineHeightMultiple = min(max(manifest.lineHeightMultiple, 1.0), 2.0)
-        self.tabWidth = [2, 4, 8].contains(manifest.tabWidth) ? manifest.tabWidth : 4
-        self.useSpacesForTab = manifest.useSpacesForTab
-        self.showInMenuBar = manifest.showInMenuBar
-        self.theme = manifest.theme
-        applyThemeAppearance()
-
         var restoredTabs: [TabDocument] = []
-        for meta in manifest.tabs {
-            let bufferURL = bufferFileURL(for: meta.id)
-            let savedContent = (try? String(contentsOf: bufferURL, encoding: .utf8)) ?? ""
+        var knownIDs = Set<UUID>()
+        for meta in manifest?.tabs ?? [] {
+            knownIDs.insert(meta.id)
+            let buffer = try? String(contentsOf: bufferFileURL(for: meta.id), encoding: .utf8)
+            let fromFile = buffer == nil ? meta.fileURL.flatMap { TextFile.read($0)?.text } : nil
+            // Вкладка из резервного манифеста, чей буфер уже удалён, была закрыта пользователем.
+            if buffer == nil, fromFile == nil, meta.fileURL == nil, readManifest(at: manifestURL) == nil {
+                continue
+            }
             let doc = TabDocument(
                 id: meta.id,
                 title: meta.title,
                 fileURL: meta.fileURL,
                 format: meta.format,
                 viewMode: meta.format.supportsPreview ? meta.viewMode : .editor,
-                content: savedContent,
+                content: buffer ?? fromFile ?? "",
                 cursorLocation: meta.cursorLocation,
                 cursorLength: meta.cursorLength,
                 isDirty: meta.isDirty,
                 updatedAt: meta.updatedAt
             )
-            doc.validationStatus = FormatValidator.validate(doc.content, format: doc.format)
+            doc.fileModifiedAt = meta.fileModifiedAt
+            doc.encoding = meta.encoding ?? .utf8
+            revalidate(doc)
             restoredTabs.append(doc)
         }
 
-        self.tabs = restoredTabs
-        if let activeID = manifest.activeTabID, restoredTabs.contains(where: { $0.id == activeID }) {
-            self.activeTabID = activeID
-        } else {
-            self.activeTabID = restoredTabs.first?.id
-        }
-    }
+        let recovered = recoverOrphanBuffers(excluding: knownIDs)
+        restoredTabs.append(contentsOf: recovered)
+        Log.info("restore tabs=\(restoredTabs.count) recovered=\(recovered.count) manifest=\(manifest != nil) autosave=\(autoSaveMode.rawValue)")
 
-    private func createInitialTab() {
-        let doc = TabDocument(title: "Untitled")
-        tabs = [doc]
-        activeTabID = doc.id
-        dirtyBufferIDs.insert(doc.id)
+        if restoredTabs.isEmpty {
+            let doc = TabDocument(title: "Untitled")
+            restoredTabs = [doc]
+            dirtyBufferIDs.insert(doc.id)
+        }
+
+        tabs = restoredTabs
+        if let activeID = manifest?.activeTabID, restoredTabs.contains(where: { $0.id == activeID }) {
+            activeTabID = activeID
+        } else {
+            activeTabID = restoredTabs.first?.id
+        }
+        isRestoring = false
+
+        reloadExternalChanges()
         saveAllImmediately()
     }
 
-    // MARK: - Debounced & Immediate Hot Exit Persistence
+    /// Буферы, о которых не знает манифест: например, выключили питание между записью буфера и манифеста.
+    private func recoverOrphanBuffers(excluding knownIDs: Set<UUID>) -> [TabDocument] {
+        let urls = (try? FileManager.default.contentsOfDirectory(at: buffersDirectory, includingPropertiesForKeys: nil)) ?? []
+        var result: [TabDocument] = []
+        for url in urls.sorted(by: { $0.path < $1.path }) {
+            guard url.pathExtension == "txt",
+                  let id = UUID(uuidString: url.deletingPathExtension().lastPathComponent),
+                  !knownIDs.contains(id),
+                  let content = try? String(contentsOf: url, encoding: .utf8),
+                  !content.isEmpty
+            else { continue }
+            result.append(TabDocument(id: id, title: "Recovered \(result.count + 1)", content: content))
+        }
+        return result
+    }
+
+    // MARK: - External Changes
+
+    private func modificationDate(of url: URL) -> Date? {
+        let path = url.resolvingSymlinksInPath().path
+        return (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+    }
+
+    private func changedOnDisk(_ tab: TabDocument) -> Bool {
+        guard let url = tab.fileURL, let known = tab.fileModifiedAt else { return false }
+        guard let current = modificationDate(of: url) else { return true }
+        return abs(current.timeIntervalSince(known)) > 0.001
+    }
+
+    /// Вкладки без несохранённых правок следуют за файлом на диске.
+    func reloadExternalChanges() {
+        for tab in tabs where !tab.isDirty {
+            guard let url = tab.fileURL else { continue }
+            guard let current = modificationDate(of: url) else {
+                // Файл удалён или диск отключён: текст остаётся только у нас.
+                tab.isDirty = true
+                Log.warn("external file missing, tab=\(tag(tab))")
+                scheduleSave()
+                continue
+            }
+            if let known = tab.fileModifiedAt, abs(current.timeIntervalSince(known)) <= 0.001 { continue }
+            guard let (content, info) = TextFile.read(url) else { continue }
+            tab.fileModifiedAt = current
+            tab.encoding = info
+            if content != tab.content {
+                Log.info("external reload tab=\(tag(tab)) bytes=\(content.utf8.count)")
+                tab.content = content
+                revalidate(tab)
+                dirtyBufferIDs.insert(tab.id)
+            }
+            scheduleSave()
+        }
+    }
+
+    // MARK: - Auto Save
+
+    /// Тихо пишет правки в файл. Черновики без файла и конфликтующие файлы не трогает.
+    private func autoSave(_ tab: TabDocument) {
+        guard !isRestoring, tab.isDirty, let url = tab.fileURL else { return }
+        guard !changedOnDisk(tab) else {
+            Log.warn("autosave skipped, conflict tab=\(tag(tab))")
+            return
+        }
+        do {
+            try write(tab, to: url)
+        } catch {
+            Log.error("autosave failed tab=\(tag(tab)) error=\(Log.code(error))")
+        }
+    }
+
+    func autoSaveAll() {
+        guard autoSaveMode != .off else { return }
+        tabs.forEach(autoSave)
+    }
+
+    private func scheduleAutoSave() {
+        guard autoSaveMode == .afterDelay else { return }
+        autoSaveWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            Task { @MainActor [weak self] in self?.autoSaveAll() }
+        }
+        autoSaveWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: work)
+    }
+
+    // MARK: - Hot Exit Persistence
 
     func markContentChanged(for tab: TabDocument) {
         tab.updatedAt = Date()
         if tab.fileURL != nil {
             tab.isDirty = true
         }
-        tab.validationStatus = FormatValidator.validate(tab.content, format: tab.format)
+        revalidate(tab, delay: 0.3)
         dirtyBufferIDs.insert(tab.id)
         scheduleSave()
+        scheduleAutoSave()
+    }
+
+    private var validationWork: [UUID: Task<Void, Never>] = [:]
+
+    /// Проверка синтаксиса идёт в фоне, чтобы большие файлы не тормозили набор.
+    func revalidate(_ tab: TabDocument, delay: TimeInterval = 0) {
+        validationWork[tab.id]?.cancel()
+        validationWork[tab.id] = Task { @MainActor [weak tab] in
+            if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+            guard !Task.isCancelled, let tab else { return }
+            let text = tab.content, format = tab.format
+            let status = await Task.detached { FormatValidator.validate(text, format: format) }.value
+            guard !Task.isCancelled, tab.validationStatus != status else { return }
+            tab.validationStatus = status
+        }
     }
 
     func markCursorChanged(for tab: TabDocument, range: NSRange) {
@@ -144,9 +296,9 @@ final class SessionManager: ObservableObject {
         scheduleSave()
     }
 
+    /// Уже запланированную запись не откладываем: при непрерывном наборе она всё равно случится.
     func scheduleSave() {
-        guard !isRestoring else { return }
-        saveWorkItem?.cancel()
+        guard !isRestoring, saveWorkItem == nil else { return }
 
         let work = DispatchWorkItem { [weak self] in
             Task { @MainActor [weak self] in
@@ -154,16 +306,19 @@ final class SessionManager: ObservableObject {
             }
         }
         saveWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + debounceInterval, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + saveInterval, execute: work)
     }
 
-    func saveAllImmediately() {
-        saveWorkItem?.cancel()
-        saveWorkItem = nil
+    @discardableResult
+    func saveAllImmediately() -> Bool {
         flushToDisk(sync: true)
     }
 
-    private func flushToDisk(sync: Bool) {
+    @discardableResult
+    private func flushToDisk(sync: Bool) -> Bool {
+        saveWorkItem?.cancel()
+        saveWorkItem = nil
+
         let manifest = SessionManifest(
             activeTabID: activeTabID,
             tabs: tabs.map { $0.toMetadata() },
@@ -173,41 +328,71 @@ final class SessionManager: ObservableObject {
             tabWidth: tabWidth,
             useSpacesForTab: useSpacesForTab,
             showInMenuBar: showInMenuBar,
-            theme: theme
+            theme: theme,
+            autoSave: autoSaveMode
         )
 
-        var buffersToWrite: [(URL, String)] = []
-        for id in dirtyBufferIDs {
-            if let tab = tabs.first(where: { $0.id == id }) {
-                buffersToWrite.append((bufferFileURL(for: id), tab.content))
-            }
-        }
+        let ids = dirtyBufferIDs
+        let removed = removedBufferIDs
         dirtyBufferIDs.removeAll()
+        removedBufferIDs.removeAll()
 
+        let buffers = tabs.filter { ids.contains($0.id) }.map { (bufferFileURL(for: $0.id), $0.content) }
+        let obsolete = removed.map { bufferFileURL(for: $0) }
         let manifestURL = self.manifestURL
+        let backupURL = self.backupURL
         let buffersDir = self.buffersDirectory
 
-        let writeBlock: @Sendable () -> Void = {
-            let fm = FileManager.default
-            try? fm.createDirectory(at: buffersDir, withIntermediateDirectories: true)
-
-            for (url, content) in buffersToWrite {
-                try? content.write(to: url, atomically: true, encoding: .utf8)
+        let writeBlock: @Sendable () -> String? = {
+            do {
+                try FileManager.default.createDirectory(at: buffersDir, withIntermediateDirectories: true)
+                for (url, content) in buffers {
+                    try content.write(to: url, atomically: true, encoding: .utf8)
+                }
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                let encoded = try encoder.encode(manifest)
+                if let previous = try? Data(contentsOf: manifestURL) {
+                    try previous.write(to: backupURL, options: .atomic)
+                }
+                try encoded.write(to: manifestURL, options: .atomic)
+                // Буферы закрытых вкладок удаляем только после того, как манифест о них забыл.
+                for url in obsolete {
+                    try? FileManager.default.removeItem(at: url)
+                }
+                return nil
+            } catch {
+                Log.error("session write failed error=\(Log.code(error))")
+                return error.localizedDescription
             }
+        }
 
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            if let encoded = try? encoder.encode(manifest) {
-                try? encoded.write(to: manifestURL, options: .atomic)
+        let finish: @MainActor (String?) -> Void = { [weak self] message in
+            guard let self else { return }
+            if message != nil {
+                self.dirtyBufferIDs.formUnion(ids)
+                self.removedBufferIDs.formUnion(removed)
+            }
+            if self.persistenceError != message {
+                if message == nil { Log.info("session write recovered") }
+                self.persistenceError = message
             }
         }
 
         if sync {
-            ioQueue.sync(execute: writeBlock)
-        } else {
-            ioQueue.async(execute: writeBlock)
+            let message = ioQueue.sync(execute: writeBlock)
+            finish(message)
+            return message == nil
         }
+        ioQueue.async {
+            let message = writeBlock()
+            Task { @MainActor in finish(message) }
+        }
+        return true
     }
+
+    /// Короткий случайный номер вкладки для журнала вместо названия.
+    private func tag(_ tab: TabDocument) -> String { String(tab.id.uuidString.prefix(8)) }
 
     private func bufferFileURL(for id: UUID) -> URL {
         buffersDirectory.appendingPathComponent("\(id.uuidString).txt")
@@ -225,35 +410,64 @@ final class SessionManager: ObservableObject {
         scheduleSave()
     }
 
+    enum CloseChoice { case save, discard, cancel }
+
+    var confirmClose: (TabDocument) -> CloseChoice = { tab in
+        let alert = NSAlert()
+        alert.messageText = "Сохранить «\(tab.title)» перед закрытием?"
+        alert.informativeText = "Если не сохранить, несохранённый текст пропадёт."
+        alert.addButton(withTitle: "Сохранить")
+        alert.addButton(withTitle: "Не сохранять")
+        alert.addButton(withTitle: "Отмена")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:  return .save
+        case .alertSecondButtonReturn: return .discard
+        default:                       return .cancel
+        }
+    }
+
+    var confirmOverwrite: (TabDocument) -> Bool = { tab in
+        let alert = NSAlert()
+        alert.messageText = "«\(tab.title)» изменён на диске"
+        alert.informativeText = "Другая программа изменила или удалила файл. Записать поверх вашу версию?"
+        alert.addButton(withTitle: "Отмена")
+        alert.addButton(withTitle: "Перезаписать")
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
     func closeTab(id: UUID) {
+        guard let tab = tabs.first(where: { $0.id == id }) else { return }
+        if autoSaveMode != .off { autoSave(tab) }
+
+        let isDraftWithText = tab.fileURL == nil
+            && !tab.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if tab.isDirty || isDraftWithText {
+            let choice = confirmClose(tab)
+            Log.info("close confirm tab=\(tag(tab)) choice=\(choice)")
+            switch choice {
+            case .save:    guard save(tab) else { return }
+            case .discard: break
+            case .cancel:  return
+            }
+        }
+
+        // Пока открыт диалог, список вкладок мог измениться.
         guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
-
-        if tabs.count == 1 {
-            let tab = tabs[0]
-            tab.title = "Untitled"
-            tab.fileURL = nil
-            tab.format = .plainText
-            tab.viewMode = .editor
-            tab.content = ""
-            tab.cursorLocation = 0
-            tab.cursorLength = 0
-            tab.isDirty = false
-            tab.validationStatus = .none
-            dirtyBufferIDs.insert(tab.id)
-            scheduleSave()
-            return
-        }
-
         let removed = tabs.remove(at: index)
-        dirtyBufferIDs.remove(removed.id)
-        let bufferURL = bufferFileURL(for: removed.id)
-        ioQueue.async {
-            try? FileManager.default.removeItem(at: bufferURL)
-        }
+        Log.info("close tab=\(tag(removed)) left=\(tabs.count)")
+        removed.undoManager.removeAllActions()
+        removed.editorView = nil
+        validationWork[id] = nil
+        dirtyBufferIDs.remove(id)
+        removedBufferIDs.insert(id)
 
-        if activeTabID == id {
-            let nextIndex = min(index, tabs.count - 1)
-            activeTabID = tabs[nextIndex].id
+        if tabs.isEmpty {
+            let fresh = TabDocument(title: "Untitled")
+            tabs = [fresh]
+            dirtyBufferIDs.insert(fresh.id)
+            activeTabID = fresh.id
+        } else if activeTabID == id {
+            activeTabID = tabs[min(index, tabs.count - 1)].id
         }
         scheduleSave()
     }
@@ -275,7 +489,7 @@ final class SessionManager: ObservableObject {
         if !format.supportsPreview {
             tab.viewMode = .editor
         }
-        tab.validationStatus = FormatValidator.validate(tab.content, format: format)
+        revalidate(tab)
         objectWillChange.send()
         scheduleSave()
     }
@@ -318,8 +532,13 @@ final class SessionManager: ObservableObject {
                 continue
             }
 
-            guard let content = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            guard let (content, info) = TextFile.read(url) else {
+                Log.warn("open failed, unreadable or binary")
+                reportUnreadable(url)
+                continue
+            }
             let format = DocumentFormat.detect(from: url)
+            Log.info("open format=\(format.rawValue) encoding=\(info.displayName) bytes=\(content.utf8.count)")
 
             if tabs.count == 1,
                let only = tabs.first,
@@ -334,7 +553,11 @@ final class SessionManager: ObservableObject {
                 only.cursorLocation = 0
                 only.cursorLength = 0
                 only.isDirty = false
-                only.validationStatus = FormatValidator.validate(content, format: format)
+                only.fileModifiedAt = modificationDate(of: url)
+                only.encoding = info
+                only.undoManager.removeAllActions()
+                only.editorView = nil
+                revalidate(only)
                 dirtyBufferIDs.insert(only.id)
                 activeTabID = only.id
             } else {
@@ -344,7 +567,9 @@ final class SessionManager: ObservableObject {
                     format: format,
                     content: content
                 )
-                doc.validationStatus = FormatValidator.validate(content, format: format)
+                doc.fileModifiedAt = modificationDate(of: url)
+                doc.encoding = info
+                revalidate(doc)
                 tabs.append(doc)
                 dirtyBufferIDs.insert(doc.id)
                 activeTabID = doc.id
@@ -353,41 +578,104 @@ final class SessionManager: ObservableObject {
         scheduleSave()
     }
 
+    var reportUnreadable: (URL) -> Void = { url in
+        let alert = NSAlert()
+        alert.messageText = "Не удалось открыть «\(url.lastPathComponent)»"
+        alert.informativeText = "Файл не читается или это не текст."
+        alert.runModal()
+    }
+
+    func reopen(_ tab: TabDocument, as encoding: String.Encoding) {
+        guard let url = tab.fileURL, !tab.isDirty else { return }
+        guard let (content, info) = TextFile.read(url, as: encoding) else {
+            NSSound.beep()
+            return
+        }
+        tab.encoding = info
+        tab.content = content
+        tab.fileModifiedAt = modificationDate(of: url)
+        revalidate(tab)
+        dirtyBufferIDs.insert(tab.id)
+        objectWillChange.send()
+        scheduleSave()
+    }
+
+    var confirmConvertToUTF8: (TabDocument) -> Bool = { tab in
+        let alert = NSAlert()
+        alert.messageText = "Часть символов не влезает в \(tab.encoding.displayName)"
+        alert.informativeText = "Сохранить «\(tab.title)» в UTF-8?"
+        alert.addButton(withTitle: "Сохранить в UTF-8")
+        alert.addButton(withTitle: "Отмена")
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
     func saveActiveTab() {
         guard let tab = activeTab else { return }
-        if let url = tab.fileURL {
-            do {
-                try tab.content.write(to: url, atomically: true, encoding: .utf8)
-                tab.isDirty = false
-                scheduleSave()
-            } catch {
-                saveActiveTabAs()
-            }
-        } else {
-            saveActiveTabAs()
-        }
+        save(tab)
     }
 
     func saveActiveTabAs() {
         guard let tab = activeTab else { return }
+        saveAs(tab)
+    }
+
+    private struct UnrepresentableText: Error {}
+
+    private func write(_ tab: TabDocument, to url: URL) throws {
+        guard let data = TextFile.encode(tab.content, as: tab.encoding) else { throw UnrepresentableText() }
+        // Пишем по цели симлинка, иначе атомарная запись заменит ссылку обычным файлом.
+        try data.write(to: url.resolvingSymlinksInPath(), options: .atomic)
+        tab.fileModifiedAt = modificationDate(of: url)
+        tab.isDirty = false
+        scheduleSave()
+    }
+
+    @discardableResult
+    func save(_ tab: TabDocument) -> Bool {
+        guard let url = tab.fileURL else { return saveAs(tab) }
+        if changedOnDisk(tab) {
+            let overwrite = confirmOverwrite(tab)
+            Log.warn("save conflict tab=\(tag(tab)) overwrite=\(overwrite)")
+            if !overwrite { return false }
+        }
+        do {
+            try write(tab, to: url)
+            Log.info("save tab=\(tag(tab))")
+            return true
+        } catch is UnrepresentableText {
+            guard confirmConvertToUTF8(tab) else { return false }
+            tab.encoding = .utf8
+            return save(tab)
+        } catch {
+            Log.error("save failed tab=\(tag(tab)) error=\(Log.code(error))")
+            return saveAs(tab)
+        }
+    }
+
+    @discardableResult
+    private func saveAs(_ tab: TabDocument) -> Bool {
         let panel = NSSavePanel()
         let baseName = tab.title.contains(".") ? tab.title : "\(tab.title).\(tab.format.fileExtension)"
         panel.nameFieldStringValue = baseName
         panel.canCreateDirectories = true
 
-        if panel.runModal() == .OK, let url = panel.url {
-            do {
-                try tab.content.write(to: url, atomically: true, encoding: .utf8)
-                tab.fileURL = url
-                tab.title = url.lastPathComponent
-                tab.format = DocumentFormat.detect(from: url)
-                tab.isDirty = false
-                tab.validationStatus = FormatValidator.validate(tab.content, format: tab.format)
-                dirtyBufferIDs.insert(tab.id)
-                scheduleSave()
-            } catch {
-                NSSound.beep()
-            }
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
+        if TextFile.encode(tab.content, as: tab.encoding) == nil { tab.encoding = .utf8 }
+        do {
+            try write(tab, to: url)
+            tab.fileURL = url
+            tab.fileModifiedAt = modificationDate(of: url)
+            tab.title = url.lastPathComponent
+            tab.format = DocumentFormat.detect(from: url)
+            revalidate(tab)
+            dirtyBufferIDs.insert(tab.id)
+            objectWillChange.send()
+            scheduleSave()
+            return true
+        } catch {
+            Log.error("save as failed tab=\(tag(tab)) error=\(Log.code(error))")
+            NSSound.beep()
+            return false
         }
     }
 
@@ -404,7 +692,7 @@ final class SessionManager: ObservableObject {
             tab.cursorLength = 0
             markContentChanged(for: tab)
         } catch {
-            tab.validationStatus = JSONFormatter.validate(tab.content)
+            revalidate(tab)
             NSSound.beep()
         }
     }

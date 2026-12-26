@@ -28,7 +28,30 @@ struct StatusBarView: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
 
+            if tab.fileURL != nil {
+                Menu {
+                    ForEach(TextEncodingInfo.choices, id: \.name) { choice in
+                        Button("Переоткрыть как \(choice.name)") {
+                            session.reopen(tab, as: choice.encoding)
+                        }
+                    }
+                } label: {
+                    Text(tab.encoding.displayName)
+                        .font(.system(size: 11))
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .disabled(tab.isDirty)
+            }
+
             validationBadge
+
+            if let error = session.persistenceError {
+                Label("Сессия не сохраняется", systemImage: "exclamationmark.octagon.fill")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.red)
+                    .help(error)
+            }
 
             Spacer()
 

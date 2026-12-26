@@ -38,14 +38,9 @@ final class StatusBarController: NSObject {
         }
     }
 
-    @objc private func showMainWindow() {
+    @objc func showMainWindow() {
         NSApp.activate(ignoringOtherApps: true)
-        if let mainWindow = NSApp.windows.first(where: { $0.canBecomeMain && $0.title != "Настройки FastPad" }) {
-            if mainWindow.isMiniaturized {
-                mainWindow.deminiaturize(nil)
-            }
-            mainWindow.makeKeyAndOrderFront(nil)
-        }
+        MainWindow.open?()
     }
 
     @objc private func newTabAction() {
@@ -101,6 +96,13 @@ final class StatusBarController: NSObject {
     }
 }
 
+/// SwiftUI умеет заново открыть закрытое окно только через openWindow из своей иерархии.
+@MainActor
+enum MainWindow {
+    static let id = "main"
+    static var open: (() -> Void)?
+}
+
 final class SettingsWindowController {
     static let shared = SettingsWindowController()
     private var window: NSWindow?
@@ -120,7 +122,7 @@ final class SettingsWindowController {
         let win = NSWindow(contentViewController: hosting)
         win.title = "Настройки FastPad"
         win.styleMask = [.titled, .closable]
-        win.setContentSize(NSSize(width: 460, height: 540))
+        win.setContentSize(NSSize(width: 460, height: 640))
         win.isReleasedWhenClosed = false
         win.center()
         win.makeKeyAndOrderFront(nil)
@@ -142,30 +144,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return !MainActor.assumeIsolated { SessionManager.shared.showInMenuBar }
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard !flag else { return true }
+        MainActor.assumeIsolated { MainWindow.open?() }
+        return false
+    }
+
     func applicationWillResignActive(_ notification: Notification) {
-        Task { @MainActor in
+        MainActor.assumeIsolated {
+            SessionManager.shared.autoSaveAll()
             SessionManager.shared.saveAllImmediately()
         }
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            SessionManager.shared.reloadExternalChanges()
+        }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
-        // Синхронное сохранение всех буферов и манифеста перед выходом
-        if Thread.isMainThread {
-            MainActor.assumeIsolated {
-                SessionManager.shared.saveAllImmediately()
-            }
-        } else {
-            DispatchQueue.main.sync {
-                MainActor.assumeIsolated {
-                    SessionManager.shared.saveAllImmediately()
-                }
-            }
+        MainActor.assumeIsolated {
+            let saved = SessionManager.shared.saveAllImmediately()
+            Log.info("terminate saved=\(saved)")
+            Log.flush()
         }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        // Никогда не спрашивать «Сохранить изменения?»
-        return .terminateNow
+        // «Сохранить изменения?» не спрашиваем. Спрашиваем, только если сессию не удалось записать.
+        MainActor.assumeIsolated {
+            SessionManager.shared.autoSaveAll()
+            if SessionManager.shared.saveAllImmediately() { return .terminateNow }
+            let alert = NSAlert()
+            alert.messageText = "Не удалось сохранить сессию"
+            alert.informativeText = SessionManager.shared.persistenceError ?? ""
+            alert.addButton(withTitle: "Не выходить")
+            alert.addButton(withTitle: "Выйти и потерять изменения")
+            return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+        }
     }
 }
 
@@ -175,7 +192,7 @@ struct FastPadApp: App {
     @StateObject private var session = SessionManager.shared
 
     var body: some Scene {
-        WindowGroup {
+        Window("FastPad", id: MainWindow.id) {
             ContentView()
                 .environmentObject(session)
                 .preferredColorScheme(session.theme.colorScheme)
