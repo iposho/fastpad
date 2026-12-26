@@ -98,6 +98,45 @@ MainActor.assumeIsolated {
         m.reopenClosedTab()
         check(m.activeTab!.content == "вторая" && m.recentlyClosed.count == expected - 1, "⇧⌘T возвращает текст")
         m.saveAllImmediately()
+    case "legacy":
+        m.confirmClose = { _ in .discard }
+        m.clearRecentlyClosed()
+        for i in 1...20 {
+            m.createNewTab()
+            type(m.activeTab!, "draft-\(i)")
+            m.closeTab(id: m.activeTab!.id)
+        }
+        m.saveAllImmediately()
+        let url = work.appendingPathComponent("s/manifest.json")
+        var json = try! JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        for key in ["historyLimit", "language", "syntaxEnabled", "openingMode"] {
+            json.removeValue(forKey: key)
+        }
+        try! JSONSerialization.data(withJSONObject: json).write(to: url)
+    case "migrate":
+        check(m.language == "system" && m.syntaxEnabled && m.openingMode == .editor && m.historyLimit == 20, "старый манифест получает прежние настройки")
+        check(m.recentlyClosed.count == 20, "история не обрезана")
+        m.language = "ru"
+        m.syntaxEnabled = false
+        m.openingMode = .split
+        m.historyLimit = 50
+        let md = work.appendingPathComponent("example.md")
+        try! "# Title".write(to: md, atomically: true, encoding: .utf8)
+        m.openFiles(urls: [md])
+        check(m.activeTab?.viewMode == .split, "режим нового Markdown")
+        m.activeTab?.viewMode = .preview
+        m.saveAllImmediately()
+    case "preferences":
+        check(m.language == "ru" && !m.syntaxEnabled && m.openingMode == .split && m.historyLimit == 50, "настройки переживают запуск")
+        check(m.activeTab?.viewMode == .preview && m.recentlyClosed.count == 20, "режим и история сохранены")
+        m.historyLimit = 10
+        check(m.recentlyClosed.count == 10, "уменьшение истории")
+        m.reopenClosedTab()
+        check(m.activeTab?.content == "draft-20", "новейший текст сохранён")
+        m.historyLimit = 0
+        m.confirmClose = { _ in .discard }
+        m.closeTab(id: m.activeTab!.id)
+        check(m.recentlyClosed.isEmpty, "история отключена")
     case "logs":
         Log.flush()
         let all = ((try? FileManager.default.contentsOfDirectory(atPath: Log.directory.path)) ?? [])

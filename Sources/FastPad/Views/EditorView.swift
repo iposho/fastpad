@@ -616,6 +616,7 @@ struct EditorView: NSViewRepresentable {
     let tabWidth: Int
     let useSpacesForTab: Bool
     let wordWrap: Bool
+    let syntaxEnabled: Bool
     let onContentChanged: () -> Void
     let onCursorChanged: (NSRange) -> Void
 
@@ -655,7 +656,8 @@ struct EditorView: NSViewRepresentable {
         }
         applyWordWrap(to: scrollView, textView: textView)
 
-        var needsHighlight = swapped || textView.highlightedFormat != tab.format
+        let highlightFormat = syntaxEnabled ? tab.format : .plainText
+        var needsHighlight = swapped || textView.highlightedFormat != highlightFormat
         let key = TypographyKey(fontName: fontName, fontSize: fontSize, lineHeightMultiple: lineHeightMultiple, tabWidth: tabWidth)
 
         if isNew {
@@ -680,7 +682,7 @@ struct EditorView: NSViewRepresentable {
         }
 
         if needsHighlight {
-            textView.highlightedFormat = tab.format
+            textView.highlightedFormat = highlightFormat
             DispatchQueue.main.async {
                 SyntaxHighlighter.highlight(textView: textView, format: textView.highlightedFormat ?? .plainText)
                 textView.needsDisplay = true

@@ -84,7 +84,8 @@ struct StatusBarView: View {
                 .foregroundColor(.secondary)
 
             Menu {
-                Toggle(L10n.tr("Spaces instead of Tab", "Пробелы вместо Tab"), isOn: $session.useSpacesForTab)
+                Toggle(L10n.tr("Spaces instead of Tab", "Пробелы вместо Tab"), isOn: tab.format == .yaml ? .constant(true) : $session.useSpacesForTab)
+                    .disabled(tab.format == .yaml)
                 Divider()
                 ForEach([2, 4, 8], id: \.self) { width in
                     Button {
@@ -98,7 +99,7 @@ struct StatusBarView: View {
                     }
                 }
             } label: {
-                Text(session.useSpacesForTab ? L10n.tr("Spaces: \(session.tabWidth)", "Пробелы: \(session.tabWidth)") : L10n.tr("Tab: \(session.tabWidth)", "Табуляция: \(session.tabWidth)"))
+                Text(tab.format == .yaml || session.useSpacesForTab ? L10n.tr("Spaces: \(session.tabWidth)", "Пробелы: \(session.tabWidth)") : L10n.tr("Tab: \(session.tabWidth)", "Табуляция: \(session.tabWidth)"))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundColor(.secondary)
             }

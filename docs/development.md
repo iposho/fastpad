@@ -57,7 +57,7 @@ The session holds texts in plain form. The log does not: it records events, size
 - File saves, open buffers and both manifests use `F_FULLFSYNC` with an `fsync` fallback. Closed texts use ordinary atomic writes.
 - A write scheduled after 0.4 seconds is not postponed by further typing, so it happens even during continuous input.
 - FastPad tries to move an unreadable manifest to `manifest.corrupt-<time>.json`. FastPad then tries the backup manifest. Readable orphaned draft buffers are recovered as drafts.
-- Closed tabs go to `recentlyClosed` in the manifest (at most 20) and their texts to `closed/<UUID>.txt`. Reopening gives the tab a new id. Empty drafts are not remembered.
+- Closed tabs go to `recentlyClosed` in the manifest (20 by default, configurable up to 50) and their texts to `closed/<UUID>.txt`. Reopening gives the tab a new id. Empty drafts are not remembered.
 - Auto save to files is off by default; it can run on tab or app switch, or one second after typing. Files with unsaved edits that changed on disk are skipped.
 - `fileModifiedAt` stores the file's date as of the last read or write; external changes are detected with it.
 
@@ -69,7 +69,7 @@ The session holds texts in plain form. The log does not: it records events, size
 
 ## Interface language
 
-All UI strings go through `L10n.tr("English", "Русский")`; the language is the first of the system's preferred languages that is English or Russian, else English. Set `FASTPAD_LANG=en` or `ru` to force one. Do not use bare string literals in `Text`, `Button` and similar: they would stay untranslated. Technical names (encodings, Markdown, JSON) stay as they are.
+All UI strings go through `L10n.tr("English", "Русский")`; by default the language is the first of the system's preferred languages that is English or Russian, else English. Set `FASTPAD_LANG=en` or `ru` to force one. Do not use bare string literals in `Text`, `Button` and similar: they would stay untranslated. Technical names (encodings, Markdown, JSON) stay as they are.
 
 ## Opening files
 

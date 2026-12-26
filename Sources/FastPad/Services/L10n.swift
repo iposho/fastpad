@@ -5,10 +5,16 @@ import Foundation
 enum L10n {
     static let supported = ["en", "ru"]
 
-    static let code: String = {
-        if let forced = ProcessInfo.processInfo.environment["FASTPAD_LANG"], supported.contains(forced) {
-            return forced
-        }
+    // Loaded once during session restoration, before presenting the UI.
+    nonisolated(unsafe) static var preference = "system"
+    static var code: String {
+        forced ?? (supported.contains(preference) ? preference : systemCode)
+    }
+
+    private static let forced = ProcessInfo.processInfo.environment["FASTPAD_LANG"].flatMap {
+        supported.contains($0) ? $0 : nil
+    }
+    private static let systemCode: String = {
         return Locale.preferredLanguages.lazy
             .map { String($0.prefix(2)) }
             .first { supported.contains($0) } ?? "en"
