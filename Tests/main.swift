@@ -98,6 +98,26 @@ MainActor.assumeIsolated {
         m.reopenClosedTab()
         check(m.activeTab!.content == "вторая" && m.recentlyClosed.count == expected - 1, "⇧⌘T возвращает текст")
         m.saveAllImmediately()
+        // Закрытие последней пустой вкладки спрашивает подтверждение закрытия окна
+        m.confirmClose = { _ in .discard }
+        var windowPrompts = 0
+        var windowClosed = 0
+        m.closeMainWindow = { windowClosed += 1 }
+        m.createNewTab()
+        let extraBlank = m.activeTab!
+        m.confirmCloseWindow = { windowPrompts += 1; return true }
+        m.closeTab(id: extraBlank.id)
+        check(windowPrompts == 0 && windowClosed == 0, "пустая вкладка при нескольких вкладках закрывается без запроса окна")
+        for t in m.tabs { m.closeTab(id: t.id) }
+        check(m.tabs.count == 1 && m.tabs[0].content.isEmpty, "после закрытия вкладок с текстом остаётся одна пустая вкладка")
+        let lastBlank = m.tabs[0]
+        m.confirmCloseWindow = { windowPrompts += 1; return false }
+        m.closeTab(id: lastBlank.id)
+        check(windowPrompts == 1 && windowClosed == 0 && m.tabs.count == 1, "отмена закрытия последней пустой вкладки оставляет окно")
+        m.confirmCloseWindow = { windowPrompts += 1; return true }
+        m.closeTab(id: lastBlank.id)
+        check(windowPrompts == 2 && windowClosed == 1 && m.tabs.count == 1, "подтверждение на последней пустой вкладке закрывает окно")
+        m.saveAllImmediately()
     case "legacy":
         m.confirmClose = { _ in .discard }
         m.clearRecentlyClosed()

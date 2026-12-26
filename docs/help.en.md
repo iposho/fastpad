@@ -19,7 +19,7 @@ The session is written within half a second of a change. After a sudden power lo
 
 Quitting asks nothing: everything is kept in the session.
 
-Closing a tab (⌘W) removes it from the session. If it holds unsaved text, FastPad asks whether to save, discard or cancel.
+Closing a tab (⌘W) removes it from the session. If it holds unsaved text, FastPad asks whether to save, discard or cancel. On the last empty draft, FastPad asks whether to close the window.
 
 With history enabled, ⇧⌘T brings back the last one, and Tabs > Recently Closed lists up to 10. This includes drafts you chose not to save, and it survives a restart. The texts are kept in the session folder like any draft.
 
