@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Resources/AppIcon.png" alt="FastPad icon" width="128" height="128" />
+</p>
+
 # FastPad
 
 A minimal native macOS text editor built with Swift, SwiftUI, and AppKit (TextKit 1). Zero external dependencies.
@@ -24,7 +28,8 @@ A minimal native macOS text editor built with Swift, SwiftUI, and AppKit (TextKi
 Compile directly with `swiftc` and package as a local `.app` bundle:
 
 ```bash
-mkdir -p build/FastPad.app/Contents/MacOS
+mkdir -p build/FastPad.app/Contents/MacOS build/FastPad.app/Contents/Resources
+cp Resources/AppIcon.icns build/FastPad.app/Contents/Resources/AppIcon.icns
 
 find Sources/FastPad -name '*.swift' | xargs swiftc \
   -swift-version 5 \
@@ -54,6 +59,8 @@ cat > build/FastPad.app/Contents/Info.plist <<'PLIST'
     <string>FastPad</string>
     <key>CFBundleDisplayName</key>
     <string>FastPad</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
