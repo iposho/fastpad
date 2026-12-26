@@ -173,7 +173,7 @@ final class SettingsWindowController {
         let win = NSWindow(contentViewController: hosting)
         win.title = L10n.tr("FastPad Settings", "Настройки FastPad")
         win.styleMask = [.titled, .closable]
-        win.setContentSize(NSSize(width: 480, height: 540))
+        win.setContentSize(NSSize(width: 580, height: 600))
         win.isReleasedWhenClosed = false
         win.center()
         win.makeKeyAndOrderFront(nil)

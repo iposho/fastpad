@@ -231,6 +231,10 @@ struct SessionManifest: Codable {
     var showInMenuBar: Bool = false
     var theme: AppTheme
     var autoSave: AutoSaveMode = .off
+    var language: String = "system"
+    var syntaxEnabled: Bool = true
+    var openingMode: ViewMode = .editor
+    var historyLimit: Int = 20
     var recentlyClosed: [TabMetadata] = []
     var recentFiles: [URL] = []
     var wordWrap: Bool = true
@@ -283,6 +287,10 @@ struct SessionManifest: Codable {
         showInMenuBar = try container.decodeIfPresent(Bool.self, forKey: .showInMenuBar) ?? false
         theme = try container.decodeIfPresent(AppTheme.self, forKey: .theme) ?? .system
         autoSave = try container.decodeIfPresent(AutoSaveMode.self, forKey: .autoSave) ?? .off
+        language = try container.decodeIfPresent(String.self, forKey: .language) ?? "system"
+        syntaxEnabled = try container.decodeIfPresent(Bool.self, forKey: .syntaxEnabled) ?? true
+        openingMode = try container.decodeIfPresent(ViewMode.self, forKey: .openingMode) ?? .editor
+        historyLimit = try container.decodeIfPresent(Int.self, forKey: .historyLimit) ?? 20
         recentlyClosed = try container.decodeIfPresent([TabMetadata].self, forKey: .recentlyClosed) ?? []
         recentFiles = try container.decodeIfPresent([URL].self, forKey: .recentFiles) ?? []
         wordWrap = try container.decodeIfPresent(Bool.self, forKey: .wordWrap) ?? true

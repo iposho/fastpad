@@ -77,7 +77,19 @@ final class SessionManager: ObservableObject {
 
     /// Недавно закрытые вкладки, новые в конце. Тексты лежат в closed/<UUID>.txt и переживают перезапуск.
     @Published private(set) var recentlyClosed: [TabMetadata] = []
-    static let recentlyClosedLimit = 20
+    @Published var language: String = "system" {
+        didSet { scheduleSave() }
+    }
+    @Published var syntaxEnabled: Bool = true {
+        didSet { scheduleSave() }
+    }
+    @Published var openingMode: ViewMode = .editor {
+        didSet { scheduleSave() }
+    }
+    @Published var historyLimit: Int = 20 {
+        didSet { trimHistory(); scheduleSave() }
+    }
+    static let historyLimits = [0, 10, 20, 50]
     private var pendingClosedContent: [UUID: String] = [:]
     private var removedClosedIDs = Set<UUID>()
     private let closedDirectory: URL
@@ -143,6 +155,11 @@ final class SessionManager: ObservableObject {
             showInMenuBar = manifest.showInMenuBar
             theme = manifest.theme
             autoSaveMode = manifest.autoSave
+            language = L10n.supported.contains(manifest.language) ? manifest.language : "system"
+            syntaxEnabled = manifest.syntaxEnabled
+            openingMode = manifest.openingMode
+            historyLimit = Self.historyLimits.contains(manifest.historyLimit) ? manifest.historyLimit : 20
+            L10n.preference = language
             recentlyClosed = manifest.recentlyClosed.filter {
                 $0.fileURL != nil || FileManager.default.fileExists(atPath: closedFileURL(for: $0.id).path)
             }
@@ -151,6 +168,7 @@ final class SessionManager: ObservableObject {
             trimTrailingWhitespaceOnSave = manifest.trimTrailingWhitespaceOnSave
         }
 
+        trimHistory()
         var restoredTabs: [TabDocument] = []
         var knownIDs = Set<UUID>()
         for meta in manifest?.tabs ?? [] {
@@ -414,7 +432,7 @@ final class SessionManager: ObservableObject {
             dirtyBufferIDs.insert(tab.id)
         }
 
-        let manifest = SessionManifest(
+        var manifest = SessionManifest(
             activeTabID: activeTabID,
             tabs: tabs.map { $0.toMetadata() },
             fontSize: fontSize,
@@ -431,6 +449,10 @@ final class SessionManager: ObservableObject {
             trimTrailingWhitespaceOnSave: trimTrailingWhitespaceOnSave
         )
 
+        manifest.language = language
+        manifest.syntaxEnabled = syntaxEnabled
+        manifest.openingMode = openingMode
+        manifest.historyLimit = historyLimit
         let closedWrites = pendingClosedContent
         let closedRemoved = removedClosedIDs
         pendingClosedContent.removeAll()
@@ -449,7 +471,7 @@ final class SessionManager: ObservableObject {
         let backupURL = self.backupURL
         let buffersDir = self.buffersDirectory
 
-        let writeBlock: @Sendable () -> String? = {
+        let writeBlock: @Sendable () -> String? = { [manifest] in
             do {
                 try FileManager.default.createDirectory(at: buffersDir, withIntermediateDirectories: true)
                 for (url, content) in buffers {
@@ -606,7 +628,11 @@ final class SessionManager: ObservableObject {
         recentlyClosed.append(tab.toMetadata())
         pendingClosedContent[tab.id] = tab.content
         removedClosedIDs.remove(tab.id)
-        while recentlyClosed.count > Self.recentlyClosedLimit {
+        trimHistory()
+    }
+
+    private func trimHistory() {
+        while recentlyClosed.count > historyLimit {
             let old = recentlyClosed.removeFirst()
             pendingClosedContent[old.id] = nil
             removedClosedIDs.insert(old.id)
@@ -797,7 +823,7 @@ final class SessionManager: ObservableObject {
                 only.title = url.lastPathComponent
                 only.fileURL = url
                 only.format = format
-                only.viewMode = .editor
+                only.viewMode = format.supportsPreview ? openingMode : .editor
                 only.content = content
                 only.cursorLocation = 0
                 only.cursorLength = 0
@@ -815,6 +841,7 @@ final class SessionManager: ObservableObject {
                     title: url.lastPathComponent,
                     fileURL: url,
                     format: format,
+                    viewMode: format.supportsPreview ? openingMode : .editor,
                     content: content
                 )
                 doc.fileModifiedAt = modificationDate(of: url)

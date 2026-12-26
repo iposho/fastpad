@@ -8,7 +8,7 @@ A small native text editor for macOS, written in Swift with SwiftUI and AppKit. 
 
 Its one promise is that nothing gets lost. Open tabs, drafts and unsaved edits survive quitting and rebooting, and quitting never asks "Save changes?".
 
-Open files from Finder, search across tabs, or reopen a closed tab with ⇧⌘T. FastPad keeps up to 20 closed tabs across restarts, including discarded drafts. The interface follows your system language (English or Russian).
+Open files from Finder, search across tabs, or reopen a closed tab with ⇧⌘T. FastPad keeps closed tabs across restarts, including discarded drafts: 20 by default, configurable in Settings. The interface follows your system language (English or Russian).
 
 FastPad also has line numbers, word wrap, multiple cursors, LF/CRLF line endings, several text encodings, JSON and YAML validation, JSON formatting, Markdown and CSV preview, and light syntax highlighting.
 

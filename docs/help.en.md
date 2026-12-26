@@ -21,7 +21,7 @@ Quitting asks nothing: everything is kept in the session.
 
 Closing a tab (⌘W) removes it from the session. If it holds unsaved text, FastPad asks whether to save, discard or cancel.
 
-A closed tab is not gone for good: ⇧⌘T brings back the last one, and Tabs > Recently Closed lists the last 20. This includes drafts you chose not to save, and it survives a restart. The texts are kept in the session folder like any draft.
+With history enabled, ⇧⌘T brings back the last one, and Tabs > Recently Closed lists up to 10. This includes drafts you chose not to save, and it survives a restart. The texts are kept in the session folder like any draft.
 
 ## Saving to files
 
@@ -29,7 +29,7 @@ A closed tab is not gone for good: ⇧⌘T brings back the last one, and Tabs > 
 
 The Save As panel has a Format list: Markdown (.md), Plain Text (.txt) and Log (.log); a JSON, YAML or CSV tab keeps its own format in the list too. The tab's format is selected first. Picking another one changes the extension in the file name at once. An extension you type yourself is kept and never doubled: the tab's format, highlighting and preview then follow that extension. The file's encoding stays as it was.
 
-Auto save to files is set in Settings, on the General tab:
+Auto save to files is set in Settings, on the Files tab:
 
 - Off. This is the default.
 - On tab or app switch.
@@ -101,3 +101,13 @@ A red "Session is not being saved" label at the bottom of the window means writi
 The debug log opens from Settings with "Show Logs in Finder". It contains none of your texts, file names or paths.
 
 The session lives in ~/Library/Application Support/com.local.FastPad/Session. Your texts are stored there as plain text; drafts are in the buffers subfolder.
+
+## Settings (⌘,)
+
+General lets you choose English, Russian or the system language. Restart FastPad to apply.
+
+Files controls auto save and closed tabs. By default FastPad keeps 20 closed tabs on disk, including discarded text. Choose 10, 20 or 50. Choose None to clear history and disable ⇧⌘T. Clear History keeps your limit. Open drafts are unaffected.
+
+Appearance controls theme and font. Editor sets indentation. In YAML, Tab always inserts spaces at the selected width.
+
+Formats controls syntax highlighting (on by default) and how Markdown and CSV open. Choose Editor (default), Split or Preview. Restored tabs keep their last mode.

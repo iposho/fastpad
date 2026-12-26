@@ -11,18 +11,30 @@ struct SettingsView: View {
     private let tabWidthOptions = [2, 4, 8]
     private let lineHeightOptions: [CGFloat] = [1.0, 1.15, 1.2, 1.35, 1.5, 1.8]
 
+    private func changeLimit(_ limit: Int) {
+        guard limit >= session.recentlyClosed.count || confirmRemoval() else { return }
+        session.historyLimit = limit
+    }
+
+    private func confirmRemoval() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = L10n.tr("Remove closed tabs from history?", "Удалить закрытые вкладки из истории?")
+        alert.informativeText = L10n.tr("Removed text cannot be restored with ⇧⌘T.", "Удалённый текст нельзя будет вернуть через ⇧⌘T.")
+        alert.addButton(withTitle: L10n.tr("Cancel", "Отмена"))
+        alert.addButton(withTitle: L10n.tr("Remove", "Удалить"))
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
     var body: some View {
         TabView {
             page {
-            Section(L10n.tr("Saving", "Сохранение")) {
-                Picker(L10n.tr("Auto save to file", "Автосохранение в файл"), selection: $session.autoSaveMode) {
-                    ForEach(AutoSaveMode.allCases) { mode in
-                        Text(mode.displayName).tag(mode)
-                    }
+            Section {
+                Picker(L10n.tr("Language", "Язык интерфейса"), selection: $session.language) {
+                    Text(L10n.tr("System", "Как в системе")).tag("system")
+                    Text("English").tag("en")
+                    Text("Русский").tag("ru")
                 }
-                Text(L10n.tr("Drafts and unsaved edits always survive quitting and rebooting. This setting additionally writes changes into the open files themselves.", "Черновики и несохранённые правки переживают выход и перезагрузку всегда. Эта настройка дополнительно записывает изменения в сами открытые файлы."))
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                Text(L10n.tr("Applies after restarting FastPad.", "Изменится после перезапуска FastPad.")).font(.caption)
             }
 
             Section(L10n.tr("Startup", "Запуск")) {
@@ -55,6 +67,34 @@ struct SettingsView: View {
             }
             }
             .tabItem { Label(L10n.tr("General", "Основные"), systemImage: "gearshape") }
+
+            page {
+            Section(L10n.tr("Saving", "Сохранение")) {
+                Picker(L10n.tr("Auto save to file", "Автосохранение в файл"), selection: $session.autoSaveMode) {
+                    ForEach(AutoSaveMode.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+                Text(L10n.tr("Drafts and unsaved edits always survive quitting and rebooting. This setting additionally writes changes into the open files themselves.", "Черновики и несохранённые правки переживают выход и перезагрузку всегда. Эта настройка дополнительно записывает изменения в сами открытые файлы."))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            Section(L10n.tr("Closed tabs", "Закрытые вкладки")) {
+                Picker(L10n.tr("Keep", "Хранить"), selection: Binding(
+                    get: { session.historyLimit }, set: { changeLimit($0) }
+                )) {
+                    ForEach(SessionManager.historyLimits, id: \.self) { limit in
+                        Text(limit == 0 ? L10n.tr("None", "Не хранить") : String(limit)).tag(limit)
+                    }
+                }
+                Text(L10n.tr("History keeps text on disk even after Don’t Save. Turning it off disables ⇧⌘T.", "История хранит текст на диске даже после «Не сохранять». Без истории ⇧⌘T не работает.")).font(.caption)
+                Button(L10n.tr("Clear History", "Очистить историю")) {
+                    if confirmRemoval() { session.clearRecentlyClosed() }
+                }.disabled(session.recentlyClosed.isEmpty)
+            }
+            }
+            .tabItem { Label(L10n.tr("Files", "Файлы"), systemImage: "folder") }
 
             page {
             Section(L10n.tr("Theme", "Тема оформления")) {
@@ -136,9 +176,19 @@ struct SettingsView: View {
             }
             }
             .tabItem { Label(L10n.tr("Editor", "Редактор"), systemImage: "square.and.pencil") }
+
+            page {
+                Toggle(L10n.tr("Syntax highlighting", "Подсветка синтаксиса"), isOn: $session.syntaxEnabled)
+                Picker(L10n.tr("Open Markdown and CSV in", "Открывать Markdown и CSV"), selection: $session.openingMode) {
+                    ForEach(ViewMode.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+            }
+            .tabItem { Label(L10n.tr("Formats", "Форматы"), systemImage: "doc.text") }
         }
         .padding(.top, 10)
-        .frame(width: 480, height: 540)
+        .frame(width: 580, height: 600)
         .preferredColorScheme(session.theme.colorScheme)
         .onAppear { opensAtLogin = SMAppService.mainApp.status == .enabled }
     }
