@@ -6,8 +6,11 @@ Read first: `README.md` and `docs/development.md` (build, tests, how saving work
 
 ## Branches and pull requests
 
-- Branch from `main`, open the pull request into `main`. Do not merge and do not push to `main` directly.
-- CI (`.github/workflows/ci.yml`) runs the tests and the build on every pull request, and `main` requires it to pass. Do not wait for it; report the local results and the PR link.
+- `development` is the integration branch: branch feature/fix work from `development` and open pull requests into `development`.
+- `main` holds released states only: release PRs go from `development` into `main` (merge commit, not squash), followed by an annotated tag `vX.Y.Z` on `main`.
+- Hotfixes branch from `main` and open a PR into `main`; after merging, back-merge `main` into `development`.
+- Do not merge and do not push to `main` or `development` directly.
+- CI (`.github/workflows/ci.yml`) runs the tests and the build on every pull request and push to `development`/`main`, and `main` requires it to pass. Report the local results and the PR link.
 - The repository is public: no keys, tokens, email addresses or personal paths in code, tests, commits or comments.
 
 ## Build and checks

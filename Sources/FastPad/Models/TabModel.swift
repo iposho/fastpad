@@ -344,7 +344,7 @@ final class TabDocument: ObservableObject, Identifiable {
     @Published var format: DocumentFormat
     @Published var viewMode: ViewMode
     @Published var content: String {
-        didSet { cachedCounts = nil; revision += 1 }
+        didSet { cachedCounts = nil; cachedCursorPosition = nil; revision += 1 }
     }
     @Published var cursorLocation: Int
     @Published var cursorLength: Int
@@ -364,6 +364,7 @@ final class TabDocument: ObservableObject, Identifiable {
     /// Сбрасывает отложенную синхронизацию из NSTextView (для больших файлов).
     var syncContentFromEditor: (() -> Void)?
     private var cachedCounts: (lines: Int, characters: Int)?
+    private var cachedCursorPosition: (revision: Int, location: Int, line: Int, column: Int)?
 
     init(
         id: UUID = UUID(),
@@ -425,18 +426,32 @@ final class TabDocument: ObservableObject, Identifiable {
     var characterCount: Int { counts.characters }
 
     var cursorLineAndColumn: (line: Int, column: Int) {
-        let utf16 = content.utf16
-        var line = 1
-        var column = 1
-        for unit in utf16.prefix(max(0, cursorLocation)) {
-            if unit == 0x0A {
-                line += 1
-                column = 1
-            } else if !(0xDC00...0xDFFF).contains(unit) {
-                column += 1
-            }
+        let location = max(0, cursorLocation)
+        if let cached = cachedCursorPosition,
+           cached.revision == revision,
+           cached.location == location {
+            return (cached.line, cached.column)
         }
-        return (line, column)
+        let result: (line: Int, column: Int)
+        if let textView = editorView?.documentView as? FastPadTextView,
+           textView.syncedRevision == revision {
+            result = textView.lineAndColumn(for: location)
+        } else {
+            let utf16 = content.utf16
+            var line = 1
+            var column = 1
+            for unit in utf16.prefix(location) {
+                if unit == 0x0A {
+                    line += 1
+                    column = 1
+                } else if !(0xDC00...0xDFFF).contains(unit) {
+                    column += 1
+                }
+            }
+            result = (line, column)
+        }
+        cachedCursorPosition = (revision: revision, location: location, line: result.line, column: result.column)
+        return result
     }
 
     func toMetadata() -> TabMetadata {

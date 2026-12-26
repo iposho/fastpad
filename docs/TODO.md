@@ -52,8 +52,8 @@ Checked items are done and in `main`. Unchecked items are the open backlog, most
 
 ### Distribution
 
-- [ ] Signed and notarized releases.
-- [ ] A build attached to each GitHub release.
+- [ ] Signed and notarized releases (pending Apple Developer Program secrets; releases are currently ad-hoc signed).
+- [x] GitHub Actions: tests on pull requests and push to `development`/`main`, build attached to each release.
 - [ ] Update check.
 
 ### Writing

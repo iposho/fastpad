@@ -242,6 +242,24 @@ final class FastPadTextView: NSTextView, NSTextStorageDelegate {
         return low
     }
 
+    /// Номер строки и колонки (с единицы) для позиции в UTF-16 через индекс начал строк.
+    func lineAndColumn(for location: Int) -> (line: Int, column: Int) {
+        let clamped = max(0, min(location, textStorage?.length ?? 0))
+        let row = lineIndex(for: clamped)
+        let start = lineStarts[row]
+        var column = 1
+        if let ns = textStorage?.mutableString, clamped > start {
+            var index = start
+            while index < clamped {
+                if !(0xDC00...0xDFFF).contains(ns.character(at: index)) {
+                    column += 1
+                }
+                index += 1
+            }
+        }
+        return (row + 1, column)
+    }
+
     var totalLineCount: Int {
         rebuildLineIndexIfNeeded()
         return lineStarts.count

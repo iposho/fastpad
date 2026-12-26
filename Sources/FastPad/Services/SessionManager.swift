@@ -597,12 +597,35 @@ final class SessionManager: ObservableObject {
         return alert.runModal() == .alertSecondButtonReturn
     }
 
+    var confirmCloseWindow: () -> Bool = {
+        let alert = NSAlert()
+        alert.messageText = L10n.tr("Close the window?", "Закрыть окно?")
+        alert.informativeText = L10n.tr(
+            "You can reopen FastPad from the Dock or press ⌘T.",
+            "Окно можно снова открыть из Dock или клавишами ⌘T.")
+        alert.addButton(withTitle: L10n.tr("Close Window", "Закрыть окно"))
+        alert.addButton(withTitle: L10n.tr("Cancel", "Отмена"))
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    var closeMainWindow: () -> Void = {
+        (NSApp.keyWindow ?? NSApp.mainWindow)?.performClose(nil)
+    }
+
     func closeTab(id: UUID) {
         guard let tab = tabs.first(where: { $0.id == id }) else { return }
         if autoSaveMode != .off { autoSave(tab) }
 
-        let isDraftWithText = tab.fileURL == nil
-            && !tab.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let isBlank = tab.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let isLastEmptyDraft = tabs.count == 1 && tab.fileURL == nil && !tab.isDirty && isBlank
+        if isLastEmptyDraft {
+            let shouldClose = confirmCloseWindow()
+            Log.info("close last empty tab=\(tag(tab)) closeWindow=\(shouldClose)")
+            if shouldClose { closeMainWindow() }
+            return
+        }
+
+        let isDraftWithText = tab.fileURL == nil && !isBlank
         if tab.isDirty || isDraftWithText {
             let choice = confirmClose(tab)
             Log.info("close confirm tab=\(tag(tab)) choice=\(choice)")
