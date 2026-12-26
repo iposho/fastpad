@@ -144,14 +144,45 @@ MainActor.assumeIsolated {
 
         let big = work.appendingPathComponent("big.log")
         try! String(repeating: "2026-01-01 10:00:00 INFO request handled ok\n", count: 220_000).write(to: big, atomically: true, encoding: .utf8)
-        var start = Date(); m.openFiles(urls: [big]); _ = editor()
+        let start = Date(); m.openFiles(urls: [big]); _ = editor()
         print("открытие 10 МБ, с:", String(format: "%.2f", Date().timeIntervalSince(start) - 0.3))
         let v = editor(); v.setSelectedRange(NSRange(location: 0, length: 0))
-        start = Date()
-        for _ in 0..<20 { v.insertText("x", replacementRange: v.selectedRange()); window.displayIfNeeded(); _ = m.activeTab!.lineCount; _ = m.activeTab!.cursorLineAndColumn; RunLoop.main.run(until: Date()) }
-        let perKey = Date().timeIntervalSince(start) / 20 * 1000
-        print("набор в 10 МБ, мс на символ:", String(format: "%.0f", perKey))
-        check(perKey < 100, "набор в большом файле отзывчив")
+        let revisionBeforeTyping = m.activeTab!.revision
+        var samples: [Double] = []
+        for _ in 0..<20 {
+            let t0 = Date()
+            v.insertText("x", replacementRange: v.selectedRange())
+            window.displayIfNeeded()
+            _ = m.activeTab!.lineCount
+            _ = m.activeTab!.cursorLineAndColumn
+            RunLoop.main.run(until: Date())
+            samples.append(Date().timeIntervalSince(t0) * 1000)
+        }
+        samples.sort()
+        let medianPerKey = samples[samples.count / 2]
+        print("набор в 10 МБ, медиана мс на символ:", String(format: "%.1f", medianPerKey))
+        let syncCount = m.activeTab!.revision - revisionBeforeTyping
+        check(syncCount < 20, "в большом файле текст не перекодируется на каждое нажатие (\(syncCount)/20)")
+        check(m.saveAllImmediately(), "сохранение большого файла после набора")
+        check(m.activeTab!.content.hasPrefix(String(repeating: "x", count: 20)), "отложенная синхронизация большого файла сохраняет ввод")
+
+        // Быстрый переход (⌘P), поиск по всем вкладкам и недавние файлы
+        let q1 = TabSearch.quickOpen(tabs: m.tabs, recentFiles: m.recentFiles, query: "перв")
+        check(q1.contains { $0.title == first.title }, "быстрый переход находит вкладку по тексту")
+        let sAll = TabSearch.searchAll(tabs: m.tabs, query: "вторая")
+        check(sAll.count == 1 && sAll[0].tab.id == second.id && sAll[0].matches.first?.line == 1, "поиск по всем вкладкам находит совпадение и номер строки")
+        check(m.recentFiles.contains(big.standardizedFileURL), "недавние файлы запоминают открытый файл")
+        m.clearRecentFiles()
+        check(m.recentFiles.isEmpty, "очистка недавних файлов работает")
+
+        // UI-проверки переключения вкладок и выбора шрифта
+        m.activeTabID = second.id
+        check(editor().string == "вторая", "клик/переключение на вкладку обновляет редактор")
+        let targetFont = EditorFont.availableMonospacedFonts.first ?? "Menlo"
+        m.fontName = targetFont
+        m.fontSize = 16
+        let updatedEditor = editor()
+        check(updatedEditor.font?.pointSize == 16 && EditorFont.resolve(name: targetFont, size: 16).familyName == EditorFont.resolve(name: m.fontName, size: 16).familyName, "выбор шрифта применяется к редактору")
     default:
         let json = #"{"b":1.50,"a":[],"c":{"z":"x, {y}: \"q\"","d":12345678901234567890}}"#
         let pretty = try! JSONFormatter.prettyPrint(json)

@@ -51,6 +51,11 @@ final class SessionManager: ObservableObject {
             scheduleSave()
         }
     }
+    @Published var recentFiles: [URL] = []
+    @Published var showQuickOpen: Bool = false
+    @Published var showSearchAll: Bool = false
+
+    private let maxRecentFiles = 15
 
     var activeTab: TabDocument? {
         tabs.first(where: { $0.id == activeTabID })
@@ -135,6 +140,7 @@ final class SessionManager: ObservableObject {
             recentlyClosed = manifest.recentlyClosed.filter {
                 $0.fileURL != nil || FileManager.default.fileExists(atPath: closedFileURL(for: $0.id).path)
             }
+            recentFiles = manifest.recentFiles
         }
 
         var restoredTabs: [TabDocument] = []
@@ -325,10 +331,67 @@ final class SessionManager: ObservableObject {
         flushToDisk(sync: true)
     }
 
+    /// Атомарная запись с принудительным сбросом на диск (F_FULLFSYNC), чтобы отключение питания не теряло данные.
+    nonisolated static func atomicWriteWithFullSync(_ data: Data, to url: URL) throws {
+        let dir = url.deletingLastPathComponent()
+        let tmp = dir.appendingPathComponent(".tmp-\(UUID().uuidString)")
+        let tmpPath = tmp.path
+        let fd = open(tmpPath, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+        guard fd >= 0 else {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
+        let writeError: NSError? = data.withUnsafeBytes { raw -> NSError? in
+            guard let base = raw.baseAddress else { return nil }
+            var offset = 0
+            while offset < raw.count {
+                let written = Darwin.write(fd, base.advanced(by: offset), raw.count - offset)
+                if written < 0 {
+                    if errno == EINTR { continue }
+                    return NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+                }
+                offset += written
+            }
+            return nil
+        }
+        if let writeError {
+            close(fd)
+            unlink(tmpPath)
+            throw writeError
+        }
+        if fcntl(fd, F_FULLFSYNC) != 0 {
+            if fsync(fd) != 0 {
+                let err = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+                close(fd)
+                unlink(tmpPath)
+                throw err
+            }
+        }
+        if close(fd) != 0 {
+            let err = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+            unlink(tmpPath)
+            throw err
+        }
+        if rename(tmpPath, url.path) != 0 {
+            let err = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+            unlink(tmpPath)
+            throw err
+        }
+        let dirFD = open(dir.path, O_RDONLY)
+        if dirFD >= 0 {
+            fsync(dirFD)
+            close(dirFD)
+        }
+    }
+
     @discardableResult
     private func flushToDisk(sync: Bool) -> Bool {
         saveWorkItem?.cancel()
         saveWorkItem = nil
+
+        for tab in tabs where tab.syncContentFromEditor != nil {
+            tab.syncContentFromEditor?()
+            dirtyBufferIDs.insert(tab.id)
+        }
 
         let manifest = SessionManifest(
             activeTabID: activeTabID,
@@ -341,7 +404,8 @@ final class SessionManager: ObservableObject {
             showInMenuBar: showInMenuBar,
             theme: theme,
             autoSave: autoSaveMode,
-            recentlyClosed: recentlyClosed
+            recentlyClosed: recentlyClosed,
+            recentFiles: recentFiles
         )
 
         let closedWrites = pendingClosedContent
@@ -366,7 +430,7 @@ final class SessionManager: ObservableObject {
             do {
                 try FileManager.default.createDirectory(at: buffersDir, withIntermediateDirectories: true)
                 for (url, content) in buffers {
-                    try content.write(to: url, atomically: true, encoding: .utf8)
+                    try SessionManager.atomicWriteWithFullSync(Data(content.utf8), to: url)
                 }
                 if !closedWrites.isEmpty {
                     try FileManager.default.createDirectory(at: closedDir, withIntermediateDirectories: true)
@@ -378,9 +442,9 @@ final class SessionManager: ObservableObject {
                 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
                 let encoded = try encoder.encode(manifest)
                 if let previous = try? Data(contentsOf: manifestURL) {
-                    try previous.write(to: backupURL, options: .atomic)
+                    try SessionManager.atomicWriteWithFullSync(previous, to: backupURL)
                 }
-                try encoded.write(to: manifestURL, options: .atomic)
+                try SessionManager.atomicWriteWithFullSync(encoded, to: manifestURL)
                 // Буферы закрытых вкладок удаляем только после того, как манифест о них забыл.
                 for url in obsolete + obsoleteClosed {
                     try? FileManager.default.removeItem(at: url)
@@ -639,6 +703,23 @@ final class SessionManager: ObservableObject {
         NSApp?.appearance = theme.appearanceName.flatMap { NSAppearance(named: $0) }
     }
 
+    // MARK: - Recent Files
+
+    func recordRecentFile(_ url: URL) {
+        let normalized = url.standardizedFileURL
+        recentFiles.removeAll { $0.standardizedFileURL == normalized }
+        recentFiles.insert(normalized, at: 0)
+        if recentFiles.count > maxRecentFiles {
+            recentFiles = Array(recentFiles.prefix(maxRecentFiles))
+        }
+        scheduleSave()
+    }
+
+    func clearRecentFiles() {
+        recentFiles.removeAll()
+        scheduleSave()
+    }
+
     // MARK: - Open / Save / Drag & Drop
 
     func openFilePanel() {
@@ -667,6 +748,7 @@ final class SessionManager: ObservableObject {
             }
             let format = DocumentFormat.detect(from: url)
             Log.info("open format=\(format.rawValue) encoding=\(info.displayName) bytes=\(content.utf8.count)")
+            recordRecentFile(url)
 
             if tabs.count == 1,
                let only = tabs.first,
@@ -750,9 +832,10 @@ final class SessionManager: ObservableObject {
     private struct UnrepresentableText: Error {}
 
     private func write(_ tab: TabDocument, to url: URL) throws {
+        tab.syncContentFromEditor?()
         guard let data = TextFile.encode(tab.content, as: tab.encoding) else { throw UnrepresentableText() }
         // Пишем по цели симлинка, иначе атомарная запись заменит ссылку обычным файлом.
-        try data.write(to: url.resolvingSymlinksInPath(), options: .atomic)
+        try SessionManager.atomicWriteWithFullSync(data, to: url.resolvingSymlinksInPath())
         tab.fileModifiedAt = modificationDate(of: url)
         tab.isDirty = false
         scheduleSave()
@@ -796,6 +879,7 @@ final class SessionManager: ObservableObject {
             tab.title = url.lastPathComponent
             tab.format = DocumentFormat.detect(from: url)
             revalidate(tab)
+            recordRecentFile(url)
             dirtyBufferIDs.insert(tab.id)
             objectWillChange.send()
             scheduleSave()

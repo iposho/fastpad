@@ -296,6 +296,30 @@ struct FastPadApp: App {
                 }
                 .keyboardShortcut("o", modifiers: .command)
 
+                Menu("Open Recent") {
+                    if session.recentFiles.isEmpty {
+                        Text("No Recent Files")
+                    } else {
+                        ForEach(session.recentFiles, id: \.self) { url in
+                            Button(url.lastPathComponent) {
+                                session.openFiles(urls: [url])
+                            }
+                        }
+                        Divider()
+                        Button("Clear Menu") {
+                            session.clearRecentFiles()
+                        }
+                    }
+                }
+
+                Divider()
+
+                Button("Quick Open…") {
+                    session.showSearchAll = false
+                    session.showQuickOpen.toggle()
+                }
+                .keyboardShortcut("p", modifiers: .command)
+
                 Divider()
 
                 Button(L10n.tr("Close Tab", "Закрыть вкладку")) {
@@ -323,6 +347,12 @@ struct FastPadApp: App {
                     NSApp.sendAction(#selector(NSTextView.performFindPanelAction(_:)), to: nil, from: item)
                 }
                 .keyboardShortcut("f", modifiers: .command)
+
+                Button("Find in All Tabs…") {
+                    session.showQuickOpen = false
+                    session.showSearchAll.toggle()
+                }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
             }
 
             CommandGroup(after: .toolbar) {
