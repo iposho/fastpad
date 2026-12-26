@@ -182,6 +182,13 @@ enum LineEnding: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum SaveStatus: Equatable {
+    case none
+    case saving
+    case saved(Date)
+    case failed(String)
+}
+
 enum ValidationStatus: Equatable {
     case none
     case valid(String)
@@ -240,6 +247,7 @@ struct SessionManifest: Codable {
     var wordWrap: Bool = true
     var lineNumbers: Bool = true
     var trimTrailingWhitespaceOnSave: Bool = false
+    var showSaveStatus: Bool = true
 
     init(
         version: Int = 1,
@@ -257,7 +265,8 @@ struct SessionManifest: Codable {
         recentFiles: [URL] = [],
         wordWrap: Bool = true,
         lineNumbers: Bool = true,
-        trimTrailingWhitespaceOnSave: Bool = false
+        trimTrailingWhitespaceOnSave: Bool = false,
+        showSaveStatus: Bool = true
     ) {
         self.version = version
         self.activeTabID = activeTabID
@@ -275,6 +284,7 @@ struct SessionManifest: Codable {
         self.wordWrap = wordWrap
         self.lineNumbers = lineNumbers
         self.trimTrailingWhitespaceOnSave = trimTrailingWhitespaceOnSave
+        self.showSaveStatus = showSaveStatus
     }
 
     init(from decoder: Decoder) throws {
@@ -299,6 +309,7 @@ struct SessionManifest: Codable {
         wordWrap = try container.decodeIfPresent(Bool.self, forKey: .wordWrap) ?? true
         lineNumbers = try container.decodeIfPresent(Bool.self, forKey: .lineNumbers) ?? true
         trimTrailingWhitespaceOnSave = try container.decodeIfPresent(Bool.self, forKey: .trimTrailingWhitespaceOnSave) ?? false
+        showSaveStatus = try container.decodeIfPresent(Bool.self, forKey: .showSaveStatus) ?? true
     }
 }
 
@@ -347,6 +358,7 @@ final class TabDocument: ObservableObject, Identifiable {
     @Published var cursorLength: Int
     @Published var isDirty: Bool
     @Published var validationStatus: ValidationStatus = .none
+    @Published var saveStatus: SaveStatus = .none
     @Published var updatedAt: Date
     /// Дата изменения файла на диске на момент последнего чтения или записи.
     var fileModifiedAt: Date?
