@@ -31,7 +31,7 @@ struct StatusBarView: View {
             if tab.fileURL != nil {
                 Menu {
                     ForEach(TextEncodingInfo.choices, id: \.name) { choice in
-                        Button("Переоткрыть как \(choice.name)") {
+                        Button(L10n.tr("Reopen as \(choice.name)", "Переоткрыть как \(choice.name)")) {
                             session.reopen(tab, as: choice.encoding)
                         }
                     }
@@ -47,7 +47,7 @@ struct StatusBarView: View {
             validationBadge
 
             if let error = session.persistenceError {
-                Label("Сессия не сохраняется", systemImage: "exclamationmark.octagon.fill")
+                Label(L10n.tr("Session is not being saved", "Сессия не сохраняется"), systemImage: "exclamationmark.octagon.fill")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(.red)
                     .help(error)
@@ -55,30 +55,30 @@ struct StatusBarView: View {
 
             Spacer()
 
-            Text("Ln \(pos.line), Col \(pos.column)")
+            Text(L10n.tr("Ln \(pos.line), Col \(pos.column)", "Стр \(pos.line), Кол \(pos.column)"))
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(.secondary)
 
-            Text("\(tab.lineCount) \(tab.lineCount == 1 ? "line" : "lines") · \(tab.characterCount) \(tab.characterCount == 1 ? "char" : "chars")")
+            Text(countsText)
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(.secondary)
 
             Menu {
-                Toggle("Пробелы вместо Tab", isOn: $session.useSpacesForTab)
+                Toggle(L10n.tr("Spaces instead of Tab", "Пробелы вместо Tab"), isOn: $session.useSpacesForTab)
                 Divider()
                 ForEach([2, 4, 8], id: \.self) { width in
                     Button {
                         session.tabWidth = width
                     } label: {
                         if session.tabWidth == width {
-                            Label("\(width) пробела", systemImage: "checkmark")
+                            Label(spacesText(width), systemImage: "checkmark")
                         } else {
-                            Text("\(width) пробела")
+                            Text(spacesText(width))
                         }
                     }
                 }
             } label: {
-                Text(session.useSpacesForTab ? "Spaces: \(session.tabWidth)" : "Tab: \(session.tabWidth)")
+                Text(session.useSpacesForTab ? L10n.tr("Spaces: \(session.tabWidth)", "Пробелы: \(session.tabWidth)") : L10n.tr("Tab: \(session.tabWidth)", "Табуляция: \(session.tabWidth)"))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundColor(.secondary)
             }
@@ -93,6 +93,18 @@ struct StatusBarView: View {
         .frame(height: 26)
         .background(Color(nsColor: .windowBackgroundColor))
         .overlay(Divider(), alignment: .top)
+    }
+
+    private var countsText: String {
+        let lines = tab.lineCount, chars = tab.characterCount
+        if L10n.isRussian {
+            return "\(lines) \(L10n.plural(lines, "строка", "строки", "строк")) · \(chars) \(L10n.plural(chars, "символ", "символа", "символов"))"
+        }
+        return "\(lines) \(lines == 1 ? "line" : "lines") · \(chars) \(chars == 1 ? "char" : "chars")"
+    }
+
+    private func spacesText(_ width: Int) -> String {
+        L10n.tr("\(width) spaces", "\(width) \(L10n.plural(width, "пробел", "пробела", "пробелов"))")
     }
 
     @ViewBuilder
@@ -117,7 +129,7 @@ struct StatusBarView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundColor(.red)
-                    Text(line.map { "Line \($0): \(message)" } ?? message)
+                    Text(line.map { L10n.tr("Line \($0): \(message)", "Строка \($0): \(message)") } ?? message)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .foregroundColor(.red)
@@ -127,7 +139,7 @@ struct StatusBarView: View {
             .buttonStyle(.plain)
             .popover(isPresented: $showErrorPopover, arrowEdge: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(line.map { "Syntax Error on Line \($0)" } ?? "Syntax Error")
+                    Text(line.map { L10n.tr("Syntax error on line \($0)", "Синтаксическая ошибка в строке \($0)") } ?? L10n.tr("Syntax error", "Синтаксическая ошибка"))
                         .font(.headline)
                         .foregroundColor(.red)
                     Text(message)

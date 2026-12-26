@@ -23,9 +23,7 @@ enum HelpLanguage: String, CaseIterable, Identifiable {
 
     /// Первый из языков системы, на котором есть справка; иначе английский.
     static var preferred: HelpLanguage {
-        Locale.preferredLanguages.lazy
-            .compactMap { HelpLanguage(rawValue: String($0.prefix(2))) }
-            .first ?? .en
+        HelpLanguage(rawValue: L10n.code) ?? .en
     }
 
     var text: String {

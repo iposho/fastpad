@@ -62,25 +62,25 @@ final class StatusBarController: NSObject {
 
     private func showContextMenu(from button: NSStatusBarButton) {
         let menu = NSMenu()
-        let showItem = NSMenuItem(title: "Показать FastPad", action: #selector(showMainWindow), keyEquivalent: "")
+        let showItem = NSMenuItem(title: L10n.tr("Show FastPad", "Показать FastPad"), action: #selector(showMainWindow), keyEquivalent: "")
         showItem.target = self
         menu.addItem(showItem)
 
-        let newTabItem = NSMenuItem(title: "Новая вкладка", action: #selector(newTabAction), keyEquivalent: "t")
+        let newTabItem = NSMenuItem(title: L10n.tr("New Tab", "Новая вкладка"), action: #selector(newTabAction), keyEquivalent: "t")
         newTabItem.target = self
         menu.addItem(newTabItem)
 
-        let aboutItem = NSMenuItem(title: "О программе FastPad", action: #selector(aboutAction), keyEquivalent: "")
+        let aboutItem = NSMenuItem(title: L10n.tr("About FastPad", "О программе FastPad"), action: #selector(aboutAction), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
 
-        let settingsItem = NSMenuItem(title: "Настройки…", action: #selector(openSettingsAction), keyEquivalent: ",")
+        let settingsItem = NSMenuItem(title: L10n.tr("Settings…", "Настройки…"), action: #selector(openSettingsAction), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "Выйти из FastPad", action: #selector(quitAction), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: L10n.tr("Quit FastPad", "Выйти из FastPad"), action: #selector(quitAction), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 
@@ -116,7 +116,7 @@ enum AboutPanel {
             .paragraphStyle: style,
         ]
         let credits = NSMutableAttributedString(
-            string: "Маленький текстовый редактор, который ничего не теряет.\n\nЛицензия PolyForm Noncommercial 1.0.0:\nбесплатно для некоммерческого использования.\n\n",
+            string: L10n.tr("A small text editor that never loses anything.\n\nPolyForm Noncommercial 1.0.0 license:\nfree for noncommercial use.\n\n", "Маленький текстовый редактор, который ничего не теряет.\n\nЛицензия PolyForm Noncommercial 1.0.0:\nбесплатно для некоммерческого использования.\n\n"),
             attributes: attributes
         )
         var link = attributes
@@ -171,7 +171,7 @@ final class SettingsWindowController {
             rootView: SettingsView().environmentObject(SessionManager.shared)
         )
         let win = NSWindow(contentViewController: hosting)
-        win.title = "Настройки FastPad"
+        win.title = L10n.tr("FastPad Settings", "Настройки FastPad")
         win.styleMask = [.titled, .closable]
         win.setContentSize(NSSize(width: 480, height: 540))
         win.isReleasedWhenClosed = false
@@ -193,6 +193,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return !MainActor.assumeIsolated { SessionManager.shared.showInMenuBar }
+    }
+
+    /// «Открыть с помощью», двойной клик и перетаскивание на значок в доке.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        MainActor.assumeIsolated {
+            let files = urls.filter { $0.isFileURL }
+            Log.info("open from system count=\(files.count)")
+            SessionManager.shared.openFiles(urls: files)
+            NSApp.activate(ignoringOtherApps: true)
+            if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+                MainWindow.open?()
+            }
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -228,10 +241,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             SessionManager.shared.autoSaveAll()
             if SessionManager.shared.saveAllImmediately() { return .terminateNow }
             let alert = NSAlert()
-            alert.messageText = "Не удалось сохранить сессию"
+            alert.messageText = L10n.tr("Couldn’t save the session", "Не удалось сохранить сессию")
             alert.informativeText = SessionManager.shared.persistenceError ?? ""
-            alert.addButton(withTitle: "Не выходить")
-            alert.addButton(withTitle: "Выйти и потерять изменения")
+            alert.addButton(withTitle: L10n.tr("Don’t Quit", "Не выходить"))
+            alert.addButton(withTitle: L10n.tr("Quit and Lose Changes", "Выйти и потерять изменения"))
             return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
         }
     }
@@ -253,7 +266,7 @@ struct FastPadApp: App {
         .windowToolbarStyle(.unifiedCompact(showsTitle: false))
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("О программе FastPad") {
+                Button(L10n.tr("About FastPad", "О программе FastPad")) {
                     AboutPanel.show()
                 }
             }
@@ -266,45 +279,45 @@ struct FastPadApp: App {
             }
 
             CommandGroup(replacing: .appSettings) {
-                Button("Settings…") {
+                Button(L10n.tr("Settings…", "Настройки…")) {
                     SettingsWindowController.shared.show()
                 }
                 .keyboardShortcut(",", modifiers: .command)
             }
 
             CommandGroup(replacing: .newItem) {
-                Button("New Tab") {
+                Button(L10n.tr("New Tab", "Новая вкладка")) {
                     session.createNewTab()
                 }
                 .keyboardShortcut("t", modifiers: .command)
 
-                Button("Open…") {
+                Button(L10n.tr("Open…", "Открыть…")) {
                     session.openFilePanel()
                 }
                 .keyboardShortcut("o", modifiers: .command)
 
                 Divider()
 
-                Button("Close Tab") {
+                Button(L10n.tr("Close Tab", "Закрыть вкладку")) {
                     session.closeActiveTab()
                 }
                 .keyboardShortcut("w", modifiers: .command)
             }
 
             CommandGroup(replacing: .saveItem) {
-                Button("Save") {
+                Button(L10n.tr("Save", "Сохранить")) {
                     session.saveActiveTab()
                 }
                 .keyboardShortcut("s", modifiers: .command)
 
-                Button("Save As…") {
+                Button(L10n.tr("Save As…", "Сохранить как…")) {
                     session.saveActiveTabAs()
                 }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
             }
 
             CommandGroup(after: .textEditing) {
-                Button("Find…") {
+                Button(L10n.tr("Find…", "Найти…")) {
                     let item = NSMenuItem()
                     item.tag = Int(NSTextFinder.Action.showFindInterface.rawValue)
                     NSApp.sendAction(#selector(NSTextView.performFindPanelAction(_:)), to: nil, from: item)
@@ -313,24 +326,24 @@ struct FastPadApp: App {
             }
 
             CommandGroup(after: .toolbar) {
-                Button("Increase Font Size") {
+                Button(L10n.tr("Increase Font Size", "Увеличить шрифт")) {
                     session.increaseFontSize()
                 }
                 .keyboardShortcut("+", modifiers: .command)
 
-                Button("Decrease Font Size") {
+                Button(L10n.tr("Decrease Font Size", "Уменьшить шрифт")) {
                     session.decreaseFontSize()
                 }
                 .keyboardShortcut("-", modifiers: .command)
 
-                Button("Reset Font Size") {
+                Button(L10n.tr("Reset Font Size", "Сбросить размер шрифта")) {
                     session.resetFontSize()
                 }
                 .keyboardShortcut("0", modifiers: .command)
 
                 Divider()
 
-                Picker("Theme", selection: $session.theme) {
+                Picker(L10n.tr("Theme", "Тема"), selection: $session.theme) {
                     ForEach(AppTheme.allCases) { theme in
                         Text(theme.displayName).tag(theme)
                     }
@@ -338,14 +351,55 @@ struct FastPadApp: App {
                 Divider()
             }
 
-            CommandMenu("Format") {
-                Button("Pretty Print JSON") {
+            CommandMenu(L10n.tr("Tabs", "Вкладки")) {
+                Button(L10n.tr("Reopen Closed Tab", "Вернуть закрытую вкладку")) {
+                    session.reopenClosedTab()
+                }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
+                .disabled(session.recentlyClosed.isEmpty)
+
+                Menu(L10n.tr("Recently Closed", "Недавно закрытые")) {
+                    ForEach(session.recentlyClosed.reversed().prefix(10)) { meta in
+                        Button(meta.title) { session.reopenClosedTab(id: meta.id) }
+                    }
+                    if !session.recentlyClosed.isEmpty {
+                        Divider()
+                        Button(L10n.tr("Clear Menu", "Очистить список")) { session.clearRecentlyClosed() }
+                    }
+                }
+                .disabled(session.recentlyClosed.isEmpty)
+
+                Divider()
+
+                Button(L10n.tr("Next Tab", "Следующая вкладка")) {
+                    session.selectAdjacentTab(1)
+                }
+                .keyboardShortcut(.tab, modifiers: .control)
+
+                Button(L10n.tr("Previous Tab", "Предыдущая вкладка")) {
+                    session.selectAdjacentTab(-1)
+                }
+                .keyboardShortcut(.tab, modifiers: [.control, .shift])
+
+                Divider()
+
+                ForEach(1...9, id: \.self) { number in
+                    Button(number == 9 ? L10n.tr("Last Tab", "Последняя вкладка") : L10n.tr("Tab \(number)", "Вкладка \(number)")) {
+                        session.selectTab(number: number)
+                    }
+                    .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
+                    .disabled(session.tabs.count < number && number != 9)
+                }
+            }
+
+            CommandMenu(L10n.tr("Format", "Формат")) {
+                Button(L10n.tr("Pretty Print JSON", "Форматировать JSON")) {
                     session.formatActiveJSON(minify: false)
                 }
                 .keyboardShortcut("j", modifiers: [.command, .shift])
                 .disabled(session.activeTab?.format != .json)
 
-                Button("Minify JSON") {
+                Button(L10n.tr("Minify JSON", "Свернуть JSON")) {
                     session.formatActiveJSON(minify: true)
                 }
                 .keyboardShortcut("j", modifiers: [.command, .option])

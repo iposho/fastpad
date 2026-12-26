@@ -5,38 +5,29 @@ struct TabBarView: View {
     @EnvironmentObject private var session: SessionManager
     @State private var renamingTabID: UUID?
     @State private var draftTitle: String = ""
+    @State private var draggedTabID: UUID?
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(session.tabs) { tab in
-                TabItemView(
-                    tab: tab,
-                    isActive: tab.id == session.activeTabID,
-                    isRenaming: renamingTabID == tab.id,
-                    draftTitle: $draftTitle,
-                    onSelect: {
-                        if renamingTabID != tab.id {
-                            renamingTabID = nil
+        HStack(spacing: 2) {
+            // Лента прокручивается, когда вкладок больше, чем влезает; активная вкладка всегда видна.
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(session.tabs) { tab in
+                            tabItem(tab)
+                                .id(tab.id)
                         }
-                        session.activeTabID = tab.id
-                    },
-                    onStartRename: {
-                        guard tab.fileURL == nil else { return }
-                        draftTitle = tab.title
-                        renamingTabID = tab.id
-                    },
-                    onCommitRename: {
-                        session.renameTab(id: tab.id, newTitle: draftTitle)
-                        renamingTabID = nil
-                    },
-                    onCancelRename: {
-                        renamingTabID = nil
-                    },
-                    onClose: {
-                        if renamingTabID == tab.id { renamingTabID = nil }
-                        session.closeTab(id: tab.id)
                     }
-                )
+                    .padding(.horizontal, 2)
+                }
+                .frame(minWidth: 120, maxWidth: .infinity)
+                .onChange(of: session.activeTabID) { id in
+                    guard let id else { return }
+                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
+                }
+                .onAppear {
+                    if let id = session.activeTabID { proxy.scrollTo(id) }
+                }
             }
 
             Button {
@@ -49,8 +40,93 @@ struct TabBarView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .help("New Tab (⌘T)")
+            .help(L10n.tr("New Tab (⌘T)", "Новая вкладка (⌘T)"))
+
+            overflowMenu
         }
+    }
+
+    /// Список всех вкладок: нужен, когда лента не вмещает названия.
+    private var overflowMenu: some View {
+        Menu {
+            ForEach(Array(session.tabs.enumerated()), id: \.element.id) { index, tab in
+                Button {
+                    session.activeTabID = tab.id
+                } label: {
+                    if tab.id == session.activeTabID {
+                        Label(tab.title, systemImage: "checkmark")
+                    } else {
+                        Text(tab.title)
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundColor(.secondary)
+                .frame(width: 18, height: 24)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(L10n.tr("All Tabs", "Все вкладки"))
+    }
+
+    private func tabItem(_ tab: TabDocument) -> some View {
+        TabItemView(
+            tab: tab,
+            isActive: tab.id == session.activeTabID,
+            isRenaming: renamingTabID == tab.id,
+            draftTitle: $draftTitle,
+            onSelect: {
+                if renamingTabID != tab.id {
+                    renamingTabID = nil
+                }
+                session.activeTabID = tab.id
+            },
+            onStartRename: {
+                guard tab.fileURL == nil else { return }
+                draftTitle = tab.title
+                renamingTabID = tab.id
+            },
+            onCommitRename: {
+                session.renameTab(id: tab.id, newTitle: draftTitle)
+                renamingTabID = nil
+            },
+            onCancelRename: {
+                renamingTabID = nil
+            },
+            onClose: {
+                if renamingTabID == tab.id { renamingTabID = nil }
+                session.closeTab(id: tab.id)
+            }
+        )
+        // Перестановка мышью: вкладку берут и кладут на место другой.
+        .onDrag {
+            draggedTabID = tab.id
+            return NSItemProvider(object: tab.id.uuidString as NSString)
+        }
+        .onDrop(of: [.plainText], delegate: TabReorderDelegate(target: tab.id, dragged: $draggedTabID, session: session))
+    }
+}
+
+private struct TabReorderDelegate: DropDelegate {
+    let target: UUID
+    @Binding var dragged: UUID?
+    let session: SessionManager
+
+    func dropEntered(info: DropInfo) {
+        guard let dragged else { return }
+        withAnimation(.easeOut(duration: 0.12)) {
+            session.moveTab(id: dragged, before: target)
+        }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        dragged = nil
+        return true
     }
 }
 

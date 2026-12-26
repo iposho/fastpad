@@ -2,7 +2,7 @@
 
 FastPad does not lose text. Type anything, quit or reboot without saving, and it will all be there next time.
 
-The app's interface is partly in Russian. Russian labels are quoted below as they appear on screen.
+The interface is in English or Russian, following the system language.
 
 ## What survives a restart
 
@@ -21,15 +21,17 @@ Quitting asks nothing: everything is kept in the session.
 
 Closing a tab (⌘W) removes it from the session. If it holds unsaved text, FastPad asks whether to save, discard or cancel.
 
+A closed tab is not gone for good: ⇧⌘T brings back the last one, and Tabs > Recently Closed lists the last 20. This includes drafts you chose not to save, and it survives a restart. The texts are kept in the session folder like any draft.
+
 ## Saving to files
 
 ⌘S writes the tab to its file, ⇧⌘S writes to a new file. A dot on a tab means the edits are in the session but not yet in the file.
 
-Auto save to files is set in Settings, on the «Основные» (General) tab:
+Auto save to files is set in Settings, on the General tab:
 
-- «Выключено» (Off). This is the default.
-- «При переключении вкладки или программы» (On tab or app switch).
-- «Через секунду после ввода» (One second after typing).
+- Off. This is the default.
+- On tab or app switch.
+- One second after typing.
 
 Auto save does not touch drafts that have no file.
 
@@ -40,8 +42,10 @@ A tab without unsaved edits updates itself. If there are edits, FastPad does not
 ## Tabs
 
 - ⌘T opens a new tab.
+- ⌃Tab and ⌃⇧Tab move to the next and previous tab. ⌘1 to ⌘8 open the tab with that number, ⌘9 the last one.
+- With many tabs the strip scrolls; the arrow at its right end lists all tabs. Drag a tab to reorder.
 - Double-click a title to rename a draft.
-- Drag a file from Finder onto the window to open it.
+- Drag a file from Finder onto the window or onto the Dock icon to open it. FastPad also appears under Open With in Finder.
 
 ## Encodings
 
@@ -63,6 +67,9 @@ Change the format in the bottom left corner.
 - ⌘O: open file
 - ⌘S and ⇧⌘S: save and save as
 - ⌘W: close tab
+- ⇧⌘T: reopen closed tab
+- ⌃Tab and ⌃⇧Tab: next and previous tab
+- ⌘1 to ⌘9: go to tab
 - ⌘F: find
 - ⌘+, ⌘-, ⌘0: font size
 - ⌘,: settings
@@ -71,8 +78,8 @@ Change the format in the bottom left corner.
 
 ## If something goes wrong
 
-A red «Сессия не сохраняется» (Session is not being saved) label at the bottom of the window means writing to disk failed. Hover over it to see why, and check free space.
+A red "Session is not being saved" label at the bottom of the window means writing to disk failed. Hover over it to see why, and check free space.
 
-The debug log opens from Settings with «Показать логи в Finder» (Show logs in Finder). It contains none of your texts, file names or paths.
+The debug log opens from Settings with "Show Logs in Finder". It contains none of your texts, file names or paths.
 
 The session lives in ~/Library/Application Support/com.local.FastPad/Session. Your texts are stored there as plain text; drafts are in the buffers subfolder.

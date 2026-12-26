@@ -66,6 +66,38 @@ MainActor.assumeIsolated {
         check(m.saveAllImmediately() && m.persistenceError == nil, "повторная запись после ошибки")
     case "final":
         check(m.tabs[0].content == "важное", "текст на месте после восстановления записи")
+    case "closed":
+        // «Не сохранять» не окончательно: вкладка остаётся в недавно закрытых и переживает перезапуск
+        m.confirmClose = { _ in .discard }
+        let before = m.recentlyClosed.count
+        m.createNewTab(); let blank = m.activeTab!
+        m.closeTab(id: blank.id)
+        check(m.recentlyClosed.count == before, "пустой черновик не попадает в недавно закрытые")
+        let doomed = m.tabs[0]
+        check(doomed.content == "важное", "есть что закрывать")
+        m.createNewTab(); type(m.activeTab!, "вторая")
+        m.closeTab(id: doomed.id)
+        check(m.recentlyClosed.count == before + 1 && !m.tabs.contains { $0.content == "важное" }, "закрытая вкладка ушла в недавние")
+        m.saveAllImmediately()
+        // порядок и переключение с клавиатуры
+        m.createNewTab(); m.createNewTab()
+        let ids = m.tabs.map(\.id)
+        m.selectTab(number: 1); check(m.activeTabID == ids[0], "⌘1 открывает первую вкладку")
+        m.selectTab(number: 9); check(m.activeTabID == ids.last, "⌘9 открывает последнюю")
+        m.selectTab(number: 2); m.selectAdjacentTab(-1); m.selectAdjacentTab(-1)
+        check(m.activeTabID == ids.last, "⌃⇧Tab идёт по кругу")
+        m.selectAdjacentTab(1); check(m.activeTabID == ids[0], "⌃Tab идёт по кругу")
+        m.moveTab(id: ids[2], before: ids[0])
+        check(m.tabs.map(\.id) == [ids[2], ids[0], ids[1]], "вкладку можно переставить")
+        for t in m.tabs.dropFirst() { m.closeTab(id: t.id) }
+        m.saveAllImmediately()
+        try! String(m.recentlyClosed.count).write(to: work.appendingPathComponent("closedCount"), atomically: true, encoding: .utf8)
+    case "reopened":
+        let expected = Int((try? String(contentsOf: work.appendingPathComponent("closedCount"), encoding: .utf8)) ?? "") ?? -1
+        check(m.recentlyClosed.count == expected, "недавно закрытые переживают перезапуск")
+        m.reopenClosedTab()
+        check(m.activeTab!.content == "вторая" && m.recentlyClosed.count == expected - 1, "⇧⌘T возвращает текст")
+        m.saveAllImmediately()
     case "logs":
         Log.flush()
         let all = ((try? FileManager.default.contentsOfDirectory(atPath: Log.directory.path)) ?? [])

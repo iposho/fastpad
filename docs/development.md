@@ -22,6 +22,7 @@ Set `FASTPAD_SESSION_DIR` to leave your real session alone. Logs go there too.
 - Write order: buffers, a copy of the previous manifest to `manifest.backup.json`, the new manifest, then removal of closed tabs' buffers. Each file is written atomically.
 - A scheduled write is not postponed by further typing, so it happens even during continuous input.
 - An unreadable manifest is renamed to `manifest.corrupt-<time>.json`. Buffers missing from the manifest are recovered as drafts.
+- Closed tabs go to `recentlyClosed` in the manifest (at most 20) and their texts to `closed/<UUID>.txt`. Reopening gives the tab a new id. Empty drafts are not remembered.
 - `fileModifiedAt` stores the file's date as of the last read or write; external changes are detected with it.
 
 ## Rules
@@ -29,6 +30,14 @@ Set `FASTPAD_SESSION_DIR` to leave your real session alone. Logs go there too.
 - Never log document text, file names, paths or tab titles. The `logs` test enforces this.
 - The editor must not walk the whole text on a keystroke more than necessary. The `editor` test checks this with a 10 MB file.
 - A string from `NSTextView` is a bridged `NSString`; make it a native UTF-8 string before storing it in the model.
+
+## Interface language
+
+All UI strings go through `L10n.tr("English", "Русский")`; the language is the first of the system's preferred languages that is English or Russian, else English. Set `FASTPAD_LANG=en` or `ru` to force one. Do not use bare string literals in `Text`, `Button` and similar: they would stay untranslated. Technical names (encodings, Markdown, JSON) stay as they are.
+
+## Opening files
+
+`Resources/Info.plist` declares the document types (rank Alternate, so FastPad does not take over default apps). `AppDelegate.application(_:open:)` receives files from Open With, double click and Dock drops, and passes them to `SessionManager.openFiles`.
 
 ## Help
 

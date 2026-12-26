@@ -14,19 +14,19 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             page {
-            Section("Сохранение") {
-                Picker("Автосохранение в файл", selection: $session.autoSaveMode) {
+            Section(L10n.tr("Saving", "Сохранение")) {
+                Picker(L10n.tr("Auto save to file", "Автосохранение в файл"), selection: $session.autoSaveMode) {
                     ForEach(AutoSaveMode.allCases) { mode in
                         Text(mode.displayName).tag(mode)
                     }
                 }
-                Text("Черновики и несохранённые правки переживают выход и перезагрузку всегда. Эта настройка дополнительно записывает изменения в сами открытые файлы.")
+                Text(L10n.tr("Drafts and unsaved edits always survive quitting and rebooting. This setting additionally writes changes into the open files themselves.", "Черновики и несохранённые правки переживают выход и перезагрузку всегда. Эта настройка дополнительно записывает изменения в сами открытые файлы."))
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
 
-            Section("Запуск") {
-                Toggle("Открывать при входе в систему", isOn: Binding(
+            Section(L10n.tr("Startup", "Запуск")) {
+                Toggle(L10n.tr("Open at login", "Открывать при входе в систему"), isOn: Binding(
                     get: { opensAtLogin },
                     set: { setOpensAtLogin($0) }
                 ))
@@ -37,28 +37,28 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Верхняя панель (меню-бар)") {
-                Toggle("Показывать иконку в верхней панели", isOn: $session.showInMenuBar)
-                Text("При закрытии окна FastPad останется доступным в меню-баре.")
+            Section(L10n.tr("Menu bar", "Верхняя панель (меню-бар)")) {
+                Toggle(L10n.tr("Show icon in the menu bar", "Показывать иконку в верхней панели"), isOn: $session.showInMenuBar)
+                Text(L10n.tr("FastPad stays available in the menu bar after the window is closed.", "При закрытии окна FastPad останется доступным в меню-баре."))
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
 
-            Section("Отладка") {
-                Button("Показать логи в Finder") {
+            Section(L10n.tr("Debug", "Отладка")) {
+                Button(L10n.tr("Show Logs in Finder", "Показать логи в Finder")) {
                     Log.flush()
                     NSWorkspace.shared.activateFileViewerSelecting([Log.current])
                 }
-                Text("Без текста, названий и путей файлов. Не больше 1,5 МБ.")
+                Text(L10n.tr("No text, file names or paths. At most 1.5 MB.", "Без текста, названий и путей файлов. Не больше 1,5 МБ."))
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
             }
-            .tabItem { Label("Основные", systemImage: "gearshape") }
+            .tabItem { Label(L10n.tr("General", "Основные"), systemImage: "gearshape") }
 
             page {
-            Section("Тема оформления") {
-                Picker("Тема", selection: $session.theme) {
+            Section(L10n.tr("Theme", "Тема оформления")) {
+                Picker(L10n.tr("Theme", "Тема"), selection: $session.theme) {
                     ForEach(AppTheme.allCases) { theme in
                         Label(theme.displayName, systemImage: theme.iconName)
                             .tag(theme)
@@ -67,31 +67,31 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
             }
 
-            Section("Шрифт и размер") {
-                LabeledContent("Шрифт") {
+            Section(L10n.tr("Font and size", "Шрифт и размер")) {
+                LabeledContent(L10n.tr("Font", "Шрифт")) {
                     FontPicker(selection: $session.fontName)
                 }
 
                 HStack(spacing: 12) {
-                    Text("Размер")
+                    Text(L10n.tr("Size", "Размер"))
                     Slider(value: $session.fontSize, in: 10...32, step: 1)
                     Text("\(Int(session.fontSize)) pt")
                         .font(.system(.body, design: .monospaced))
                         .frame(width: 44, alignment: .trailing)
-                    Button("Сброс") {
+                    Button(L10n.tr("Reset", "Сброс")) {
                         session.resetFontSize()
                     }
                     .controlSize(.small)
                 }
 
-                Picker("Межстрочный интервал", selection: $session.lineHeightMultiple) {
+                Picker(L10n.tr("Line height", "Межстрочный интервал"), selection: $session.lineHeightMultiple) {
                     ForEach(lineHeightOptions, id: \.self) { height in
                         Text(String(format: "%.2g×", height)).tag(height)
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Предпросмотр")
+                    Text(L10n.tr("Preview", "Предпросмотр"))
                         .font(.caption)
                         .foregroundColor(.secondary)
                     let indent = session.useSpacesForTab
@@ -112,25 +112,25 @@ struct SettingsView: View {
                 .padding(.top, 4)
             }
             }
-            .tabItem { Label("Внешний вид", systemImage: "textformat") }
+            .tabItem { Label(L10n.tr("Appearance", "Внешний вид"), systemImage: "textformat") }
 
             page {
-            Section("Табуляция") {
-                Picker("При нажатии Tab", selection: $session.useSpacesForTab) {
-                    Text("Пробелы").tag(true)
-                    Text("Табуляция (\\t)").tag(false)
+            Section(L10n.tr("Indentation", "Табуляция")) {
+                Picker(L10n.tr("On Tab key", "При нажатии Tab"), selection: $session.useSpacesForTab) {
+                    Text(L10n.tr("Spaces", "Пробелы")).tag(true)
+                    Text(L10n.tr("Tab (\\t)", "Табуляция (\\t)")).tag(false)
                 }
                 .pickerStyle(.segmented)
 
-                Picker("Ширина отступа", selection: $session.tabWidth) {
+                Picker(L10n.tr("Indent width", "Ширина отступа"), selection: $session.tabWidth) {
                     ForEach(tabWidthOptions, id: \.self) { width in
-                        Text("\(width) пробела").tag(width)
+                        Text(L10n.tr("\(width) spaces", "\(width) \(L10n.plural(width, "пробел", "пробела", "пробелов"))")).tag(width)
                     }
                 }
                 .pickerStyle(.segmented)
             }
             }
-            .tabItem { Label("Редактор", systemImage: "square.and.pencil") }
+            .tabItem { Label(L10n.tr("Editor", "Редактор"), systemImage: "square.and.pencil") }
         }
         .padding(.top, 10)
         .frame(width: 480, height: 540)
@@ -185,7 +185,7 @@ private struct FontPicker: View {
         }
         .popover(isPresented: $isOpen, arrowEdge: .bottom) {
             VStack(spacing: 0) {
-                TextField("Поиск шрифта", text: $query)
+                TextField(L10n.tr("Search fonts", "Поиск шрифта"), text: $query)
                     .textFieldStyle(.roundedBorder)
                     .focused($isSearchFocused)
                     .onSubmit {
@@ -194,7 +194,7 @@ private struct FontPicker: View {
                     .padding(8)
 
                 if matches.isEmpty {
-                    Text("Ничего не найдено")
+                    Text(L10n.tr("Nothing found", "Ничего не найдено"))
                         .foregroundColor(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
