@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="style.css">
 <script defer src="app.js"></script>
 <header>
-  <strong>FastPad</strong>
+  <img class="brand" src="icons/icon-192.png" width="56" height="56" alt="FastPad">
   <a class="help" data-en="Guide" href="https://github.com/iposho/fastpad/blob/main/docs/help.ru.md">Справка</a>
   <a href="https://github.com/iposho/fastpad">GitHub ↗</a>
   <a id="lang" href="en/" lang="en">EN</a>
@@ -33,6 +33,17 @@
     <a id="download" href="https://github.com/iposho/fastpad/releases/latest" data-en="Download for Mac">Скачать для Мака</a>
     <span><span data-en="macOS 13 or later">macOS 13 и новее</span><span id="version" aria-live="polite"></span></span>
     <a id="changes" href="https://github.com/iposho/fastpad/releases/latest" data-en="What’s new">Что нового</a>
+  </div>
+  <div class="brew">
+    <span data-en="Or use Homebrew">Или через Homebrew</span>
+    <button id="copy-brew" type="button">
+      <code>brew install --cask iposho/tap/fastpad</code>
+      <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <rect x="7" y="7" width="10" height="11" rx="2"/>
+        <path d="M13 4V3a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/>
+      </svg>
+    </button>
+    <span role="status"></span>
   </div>
   <div class="steps">
     <button data-en="Draft after restart">Черновик после запуска</button>
@@ -57,11 +68,12 @@
     <article><h3 data-en="Check a config">Проверить настройки</h3><p data-en="Paste YAML into a new tab. If there’s a syntax error, FastPad points you to the line.">Вставьте YAML в новую вкладку. Если в тексте ошибка, FastPad покажет номер строки.</p></article>
     <article><h3 data-en="Share your notes">Передать коллеге</h3><p data-en="Press ⌘S to save your draft as Markdown and attach it to a ticket.">Нажмите ⌘S и сохраните черновик в Markdown. Теперь его можно приложить к задаче.</p></article>
   </section>
-  <div class="faq">
+  <div class="faq" id="install">
     <h2 data-en="Frequently asked questions">Частые вопросы</h2>
     <details>
       <summary data-en="Do I need Xcode to install FastPad?">Нужен ли Xcode для установки?</summary>
       <p data-en="No. Download the DMG, open it and drag FastPad to Applications. Launch FastPad from there.">Нет. Скачайте DMG, откройте его и перетащите FastPad в «Программы». Запустите FastPad из этой папки.</p>
+      <p data-en="Switching to Homebrew? Quit FastPad and move your existing copy out of Applications first. Leave the session folder in place.">Переходите на Homebrew? Выйдите из FastPad и перенесите прежнюю копию из «Программ» в другую папку. Папку с черновиками оставьте на месте.</p>
     </details>
     <details>
       <summary data-en="What if macOS blocks FastPad on first launch?">Что делать, если macOS не дает открыть FastPad?</summary>
