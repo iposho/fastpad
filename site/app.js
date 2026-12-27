@@ -41,24 +41,27 @@ theme.onclick = () => {
 }
 
 const stages = en ? [
-  ['Untitled', 'Your list doesn’t have a file name yet.', 'Quit FastPad. The draft stays on your Mac.'],
-  ['Untitled', 'Open FastPad after a restart. All three tabs are back.', 'The cursor is still right after “mint”.'],
-  ['Cottage.txt', 'Press ⌘S and choose a name and folder.', 'Drag Cottage.txt from Finder into an email.']
+  ['Order #4821 in an untitled FastPad tab', 'A customer was charged twice. You jot down the order number and quit without saving a file.', 'Restart your Mac and open FastPad. The draft is back, with the cursor on line 5.'],
+  ['Quick Open finds the untitled draft by order number', 'Press ⌘P and type 4821.', 'FastPad searches the text of open tabs, including unnamed drafts.']
 ] : [
-  ['Без имени', 'Список дел пока без имени.', 'Выходите из FastPad. Список останется на Маке.'],
-  ['Без имени', 'Откройте FastPad после перезагрузки. Все три вкладки на месте.', 'Курсор остался после слова «мяту».'],
-  ['Дача.txt', 'Нажмите ⌘S, выберите имя и папку.', 'Перетащите «Дача.txt» из Finder в письмо.']
+  ['Черновик заказа №4821 во вкладке без имени', 'У клиента дважды списали деньги. Записываем номер заказа и выходим из FastPad, не создавая файл.', 'После перезагрузки открываем FastPad. Черновик на месте, курсор в пятой строке.'],
+  ['Быстрый переход нашел черновик без имени по номеру заказа', 'Нажимаем ⌘P и вводим 4821.', 'FastPad ищет по тексту открытых вкладок. Так можно найти даже черновик без имени.']
 ]
 const buttons = document.querySelectorAll('.steps button')
+const shot = document.querySelector('.shot')
+let currentStage = 0
 function show(index) {
-  const [name, first, second] = stages[index]
+  currentStage = index
+  const [alt, first, second] = stages[index]
   buttons.forEach((button, i) => button.setAttribute('aria-pressed', i === index))
-  document.querySelector('#name').textContent = name
   document.querySelector('aside p').textContent = first
   document.querySelector('aside p:last-child').textContent = second
-  document.querySelector('.editor').dataset.stage = index
+  const mode = root.classList.contains('dark') ? 'dark' : 'light'
+  shot.src = language + '/' + mode + (index ? '-find' : '') + '.png'
+  shot.alt = alt
 }
 buttons.forEach((button, i) => button.onclick = () => show(i))
+theme.addEventListener('click', () => show(currentStage))
 show(0)
 
 // The static link still opens the latest release if GitHub limits API requests.
