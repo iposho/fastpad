@@ -31,7 +31,7 @@ scripts/build.sh
 - No external dependencies.
 - Never write document text, file names or paths to the app log.
 - Keep `docs/help.en.md` and `docs/help.ru.md` in the same section structure (a test checks it). When behavior changes, update both help files and `docs/development.md`.
-- The license is PolyForm Noncommercial 1.0.0. Do not change it.
+- The license is MIT. Do not change it without the user's explicit request.
 
 ## Documentation
 

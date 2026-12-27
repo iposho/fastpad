@@ -59,4 +59,4 @@ To keep it, quit FastPad and copy `build/FastPad.app` to `/Applications`.
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, modify and share for any noncommercial purpose. Commercial use and commercial distribution are not allowed.
+[MIT License](LICENSE.md): free to use, modify and share for any purpose, including work and commercial use.
