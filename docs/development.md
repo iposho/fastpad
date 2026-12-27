@@ -42,6 +42,7 @@ Sources/FastPad/
 │   ├── Log.swift                # Anonymized rotating log
 │   ├── JSONFormatter.swift      # JSON formatting and validation
 │   ├── YAMLParser.swift         # YAML subset parser, reports the error line
+│   ├── TextDiff.swift           # Line-based side-by-side diff for comparing tabs
 │   └── SyntaxHighlighter.swift  # Highlights the visible range
 └── Views/
     ├── ContentView.swift        # Window: toolbar, tab bar, editor/preview, status bar
@@ -51,6 +52,7 @@ Sources/FastPad/
     ├── QuickOpenView.swift      # Quick switcher (⌘P) and search in all tabs (⇧⌘F)
     ├── MarkdownPreviewView.swift
     ├── CSVPreviewView.swift     # Table with sort and filter
+    ├── DiffView.swift           # Side-by-side tab comparison window
     ├── SettingsView.swift
     └── HelpView.swift           # Renders help.<lang>.md
 Resources/                       # Info.plist, app icon, README images

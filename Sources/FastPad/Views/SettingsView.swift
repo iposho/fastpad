@@ -174,6 +174,7 @@ struct SettingsView: View {
             Section(L10n.tr("Editor", "Редактор")) {
                 Toggle(L10n.tr("Line numbers", "Номера строк"), isOn: $session.lineNumbers)
                 Toggle(L10n.tr("Word wrap", "Перенос строк"), isOn: $session.wordWrap)
+                Toggle(L10n.tr("Show invisible characters", "Показывать невидимые символы"), isOn: $session.showInvisibles)
                 Toggle(L10n.tr("Trim trailing whitespace on save", "Обрезать пробелы в конце строк при сохранении"), isOn: $session.trimTrailingWhitespaceOnSave)
             }
             }

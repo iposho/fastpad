@@ -116,7 +116,7 @@ enum AboutPanel {
             .paragraphStyle: style,
         ]
         let credits = NSMutableAttributedString(
-            string: L10n.tr("A small text editor that never loses anything.\n\nPolyForm Noncommercial 1.0.0 license:\nfree for noncommercial use.\n\n", "Маленький текстовый редактор, который ничего не теряет.\n\nЛицензия PolyForm Noncommercial 1.0.0:\nбесплатно для некоммерческого использования.\n\n"),
+            string: L10n.tr("A small text editor that never loses anything.\n\nMIT License:\nfree for any use, including work.\n\n", "Маленький текстовый редактор, который ничего не теряет.\n\nЛицензия MIT:\nбесплатно для любых целей, включая работу.\n\n"),
             attributes: attributes
         )
         var link = attributes
@@ -393,6 +393,7 @@ struct FastPadApp: App {
 
                 Toggle(L10n.tr("Line Numbers", "Номера строк"), isOn: $session.lineNumbers)
                 Toggle(L10n.tr("Word Wrap", "Перенос строк"), isOn: $session.wordWrap)
+                Toggle(L10n.tr("Invisible Characters", "Невидимые символы"), isOn: $session.showInvisibles)
 
                 Divider()
 
@@ -443,6 +444,13 @@ struct FastPadApp: App {
                     .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
                     .disabled(session.tabs.count < number && number != 9)
                 }
+
+                Divider()
+
+                Button(L10n.tr("Compare Tabs…", "Сравнить вкладки…")) {
+                    DiffWindowController.shared.show()
+                }
+                .disabled(session.tabs.count < 2)
             }
 
             CommandMenu(L10n.tr("Format", "Формат")) {

@@ -238,6 +238,7 @@ struct SessionManifest: Codable {
     var recentFiles: [URL] = []
     var wordWrap: Bool = true
     var lineNumbers: Bool = true
+    var showInvisibles: Bool = false
     var trimTrailingWhitespaceOnSave: Bool = false
     var showSaveStatus: Bool = true
 
@@ -257,6 +258,7 @@ struct SessionManifest: Codable {
         recentFiles: [URL] = [],
         wordWrap: Bool = true,
         lineNumbers: Bool = true,
+        showInvisibles: Bool = false,
         trimTrailingWhitespaceOnSave: Bool = false,
         showSaveStatus: Bool = true
     ) {
@@ -275,6 +277,7 @@ struct SessionManifest: Codable {
         self.recentFiles = recentFiles
         self.wordWrap = wordWrap
         self.lineNumbers = lineNumbers
+        self.showInvisibles = showInvisibles
         self.trimTrailingWhitespaceOnSave = trimTrailingWhitespaceOnSave
         self.showSaveStatus = showSaveStatus
     }
@@ -300,6 +303,7 @@ struct SessionManifest: Codable {
         recentFiles = try container.decodeIfPresent([URL].self, forKey: .recentFiles) ?? []
         wordWrap = try container.decodeIfPresent(Bool.self, forKey: .wordWrap) ?? true
         lineNumbers = try container.decodeIfPresent(Bool.self, forKey: .lineNumbers) ?? true
+        showInvisibles = try container.decodeIfPresent(Bool.self, forKey: .showInvisibles) ?? false
         trimTrailingWhitespaceOnSave = try container.decodeIfPresent(Bool.self, forKey: .trimTrailingWhitespaceOnSave) ?? false
         showSaveStatus = try container.decodeIfPresent(Bool.self, forKey: .showSaveStatus) ?? true
     }

@@ -21,6 +21,8 @@ Checked items are done and in `main`. Unchecked items are the open backlog, most
 - [x] Multiple cursors and "select next occurrence" (`⌘D`).
 - [x] Line ending indicator and conversion (LF / CRLF).
 - [x] Trim trailing whitespace on save (optional).
+- [x] Show invisible characters (spaces, tabs, line endings; optional).
+- [x] Compare two tabs side by side (diff).
 
 ### Finding things
 
@@ -65,7 +67,6 @@ Checked items are done and in `main`. Unchecked items are the open backlog, most
 5. [ ] Change case: upper, lower, title, camelCase, snake_case.
 6. [ ] Column (rectangular) selection with `⌥`-drag.
 7. [ ] Spell check toggle for prose.
-8. [ ] Show invisible characters.
 9. [ ] Focus mode: centered column, no chrome.
 10. [ ] Code folding for JSON and YAML.
 
@@ -74,7 +75,6 @@ Checked items are done and in `main`. Unchecked items are the open backlog, most
 11. [ ] Base64, URL and HTML entity encode/decode of the selection.
 12. [ ] Regex find and replace with a preview of matches.
 13. [ ] Convert between JSON, YAML and CSV.
-14. [ ] Compare two tabs side by side (diff).
 15. [ ] Show changes against the file on disk before saving.
 16. [ ] Decode a JWT and convert Unix timestamps in place.
 17. [ ] Statistics for the selection: words, characters, reading time.
@@ -84,7 +84,12 @@ Checked items are done and in `main`. Unchecked items are the open backlog, most
 18. [ ] Command palette (`⇧⌘P`) for every action.
 19. [ ] Global hotkey that opens a new scratch note from any app.
 20. [ ] New tab from clipboard.
-21. [ ] Command line tool: `fastpad file.txt` and piping text into a new tab.
+21. [ ] **Planned:** Command line tool `fastpad`:
+    - Open one or more files in FastPad (`fastpad file.txt`, `fastpad a.json b.json`).
+    - Read stdin into a new draft tab (`echo "hello" | fastpad` or `pbpaste | fastpad -`).
+    - Optional flags: `--new` (open an empty tab), `--help` / `--version`.
+    - Install/uninstall helper command or Settings button to symlink into `/usr/local/bin/fastpad`.
+    - Launch via `open -a` / distributed notification or temp file handoff without touching the real session dir directly (respect `FASTPAD_SESSION_DIR`).
 22. [ ] macOS Services and Share menu: send selected text to FastPad.
 23. [ ] Version history of drafts with restore.
 24. [ ] Pin tabs and color-code them.

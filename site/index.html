@@ -23,6 +23,10 @@
     <h1 data-en="FastPad for Mac">FastPad для Мака</h1>
     <p data-en="A text editor that remembers your drafts. Restart your Mac and reopen FastPad. Even the tabs you never saved are right where you left them.">Текстовый редактор, который помнит черновики. Перезагрузите Мак и откройте FastPad. Вернутся даже вкладки, которые вы ни разу не сохраняли.</p>
   </div>
+  <div class="download">
+    <a id="download" href="https://github.com/iposho/fastpad/releases/latest" data-en="Download for Mac">Скачать для Мака</a>
+    <span><span data-en="macOS 13 or later">macOS 13 и новее</span><span id="version" aria-live="polite"></span></span>
+  </div>
   <div class="steps">
     <button data-en="Before quitting">До выхода</button>
     <button data-en="After restart">После запуска</button>
@@ -45,7 +49,11 @@
   <h2 data-en="When to press ⌘S">Когда нажимать ⌘S</h2>
   <p data-en="Writing a note for yourself? Just quit FastPad. To send the note to someone, press ⌘S and save it as a file. You can turn on Auto Save in Settings to keep that file up to date.">Если пишете для себя, можно просто выйти из FastPad. Если хотите отправить текст, нажмите ⌘S и сохраните его в файл. Чтобы следующие правки автоматически попадали в файл, включите автосохранение в настройках.</p>
   <details>
-    <summary><b data-en="How to install">Как установить</b><span data-en="macOS 13 or later · Build from source">macOS 13 и новее · Сборка из исходников</span></summary>
+    <summary data-en="How to install FastPad">Как установить FastPad</summary>
+    <p data-en="Open the DMG and drag FastPad to Applications. The app is not notarized by Apple: if macOS warns you on first launch, choose System Settings → Privacy &amp; Security → Open Anyway.">Откройте DMG и перетащите FastPad в «Программы». Приложение не прошло нотарификацию Apple: если macOS предупредит при первом запуске, нажмите «Все равно открыть» в «Системных настройках → Конфиденциальность и безопасность».</p>
+  </details>
+  <details>
+    <summary data-en="Build from source">Собрать из исходников</summary>
     <p data-en="Install Xcode or the Command Line Tools with the macOS 26 SDK. Run these commands in Terminal.">Установите Xcode или Command Line Tools с SDK macOS 26. Выполните команды в Терминале.</p>
     <pre>git clone --branch main https://github.com/iposho/fastpad.git
 cd fastpad
@@ -53,6 +61,16 @@ scripts/build.sh
 open build/FastPad.app</pre>
     <p data-en="To keep FastPad in Applications, quit the app and copy FastPad.app from the build folder to Applications. The build is signed ad hoc.">Чтобы установить FastPad, выйдите из программы и перенесите FastPad.app из папки build в «Программы». У сборки локальная подпись ad hoc.</p>
   </details>
+  <div class="pair showcase">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="window.png">
+      <img src="demo.gif" width="1000" height="511" loading="lazy" alt="Окно FastPad с редактором JSON">
+    </picture>
+    <div>
+      <h2 data-en="A missing comma">Пропущенная запятая</h2>
+      <p data-en="FastPad points to line 4. Add the comma, then click Pretty Print to indent the JSON. The keys stay in their original order.">FastPad показывает ошибку в четвертой строке. Ставим запятую и нажимаем Pretty Print. Редактор расставляет отступы и сохраняет порядок ключей.</p>
+    </div>
+  </div>
   <section>
     <article><h3 data-en="Reopen a closed tab">Вернуть вкладку</h3><p data-en="Closed a draft by mistake? Press ⇧⌘T to bring it back. By default FastPad keeps the last 20 closed tabs.">Случайно закрыли черновик? Нажмите ⇧⌘T. По умолчанию FastPad помнит 20 последних закрытых вкладок.</p></article>
     <article><h3 data-en="Find a note">Найти заметку</h3><p data-en="Press ⌘P and type “mint”. FastPad finds the to-do list even if the tab is still called Untitled.">Нажмите ⌘P и введите «мяту». FastPad найдет список дел, даже если вкладка так и осталась без имени.</p></article>
@@ -60,7 +78,8 @@ open build/FastPad.app</pre>
   </section>
 </main>
 <footer>
-  <p data-en="Free for noncommercial use. FastPad stores drafts on your Mac as plain text.">Бесплатно для некоммерческого использования. FastPad хранит черновики на Маке открытым текстом.</p>
+  <p data-en="Free for personal and work use (MIT License). FastPad stores drafts on your Mac as plain text.">Бесплатно для личного и рабочего использования (лицензия MIT). FastPad хранит черновики на Маке открытым текстом.</p>
+  <a href="https://kuzyak.in/" data-en="Pavel Kuzyakin">Павел Кузякин</a>
   <a href="https://github.com/iposho/fastpad/blob/main/LICENSE.md" data-en="License">Лицензия</a>
   <a class="help" href="https://github.com/iposho/fastpad/blob/main/docs/help.ru.md" data-en="Guide">Справка</a>
   <a href="https://github.com/iposho/fastpad" data-en="Source ↗">Код на GitHub ↗</a>
