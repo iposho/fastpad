@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="FastPad — текстовый редактор для macOS. Восстанавливает вкладки, черновики и несохраненные правки после перезагрузки.">
-<title>FastPad для Мака</title>
+<title>FastPad — редактор для Мака, который помнит черновики</title>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
@@ -33,9 +33,11 @@
       </div>
       <div class="download">
         <a id="download" href="https://github.com/iposho/fastpad/releases/latest" data-en="Download for Mac">Скачать для Мака</a>
-        <span><span data-en="macOS 13 or later">macOS 13 и новее</span><span id="version" aria-live="polite"></span></span>
+        <span id="version" aria-live="polite">DMG</span>
         <a id="changes" href="https://github.com/iposho/fastpad/releases/latest" data-en="What’s new">Что нового</a>
       </div>
+      <p class="platform" data-en="Native macOS 13+ app · Apple Silicon and Intel">Нативное приложение для macOS 13+ · Apple Silicon и Intel</p>
+      <a class="first-launch" href="#gatekeeper" data-en="What if macOS blocks the first launch?">Как открыть FastPad, если macOS блокирует запуск?</a>
       <div class="brew">
         <span data-en="Or use Homebrew">Или через Homebrew</span>
         <button id="copy-brew" type="button">
@@ -94,7 +96,7 @@
         <p data-en="No. Download the DMG, open it and drag FastPad to Applications. Launch FastPad from there.">Нет. Скачайте DMG, откройте его и перетащите FastPad в «Программы». Запустите FastPad из этой папки.</p>
         <p data-en="Switching to Homebrew? Quit FastPad and move your existing copy out of Applications first. Leave the session folder in place.">Переходите на Homebrew? Выйдите из FastPad и перенесите прежнюю копию из «Программ» в другую папку. Папку с черновиками оставьте на месте.</p>
       </details>
-      <details>
+      <details id="gatekeeper">
         <summary data-en="What if macOS blocks FastPad on first launch?">Что делать, если macOS не дает открыть FastPad?</summary>
         <p data-en="FastPad is not notarized by Apple. If macOS cannot verify the developer, continue only if you downloaded FastPad from the official GitHub release and trust the file.">FastPad не прошел нотарификацию Apple. Если macOS не может проверить разработчика, продолжайте только в том случае, если скачали FastPad из официального релиза на GitHub и доверяете файлу.</p>
         <ol>
@@ -138,8 +140,8 @@ open build/FastPad.app</pre>
   </div>
 </main>
 <footer>
-  <p data-en="Free for personal and work use (MIT License). FastPad stores drafts on your Mac as plain text.">Бесплатно для личного и рабочего использования (лицензия MIT). FastPad хранит черновики на Маке открытым текстом.</p>
-  <a href="https://kuzyak.in/" data-en="© Pavel Kuzyakin">© Павел Кузякин</a>
+  <p data-en="Free for personal and work use (MIT License).">Бесплатно для личного и рабочего использования (лицензия MIT).</p>
+  <span>© 2026 <a href="https://kuzyak.in/" data-en="Pavel Kuzyakin">Павел Кузякин</a></span>
   <a href="https://github.com/iposho/fastpad/blob/main/LICENSE.md" data-en="License">Лицензия</a>
   <a class="help" href="https://github.com/iposho/fastpad/blob/main/docs/help.ru.md" data-en="Guide">Справка</a>
   <a href="https://github.com/iposho/fastpad" data-en="Source ↗">Код на GitHub ↗</a>
