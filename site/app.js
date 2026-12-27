@@ -1,6 +1,7 @@
 const url = new URL(location.href)
 const supported = ['ru', 'en']
-const requested = url.searchParams.get('lang')
+const pageLanguage = document.documentElement.dataset.locale
+const requested = pageLanguage || url.searchParams.get('lang')
 const preferred = (navigator.languages || [navigator.language])
   .map(locale => locale.toLowerCase().split('-')[0])
   .find(language => supported.includes(language))
@@ -14,13 +15,14 @@ const lang = document.querySelector('#lang')
 lang.addEventListener('click', () => {
   try { localStorage.setItem('fastpad.lang', en ? 'ru' : 'en') } catch {}
 })
-if (en) {
+if (en && !pageLanguage) {
   document.querySelector('.showcase img').alt = 'FastPad window with the JSON editor'
   document.querySelector('meta[name="description"]').content = 'FastPad is a text editor for macOS that restores tabs, drafts and unsaved changes after a restart.'
   root.lang = 'en'
   for (const node of document.querySelectorAll('[data-en]')) node.textContent = node.dataset.en
   for (const link of document.querySelectorAll('.help')) link.href = link.href.replace('.ru.', '.en.')
-  document.title = 'FastPad for Mac'
+  document.title = 'FastPad — Mac text editor with automatic draft recovery'
+  document.querySelector('a[href*="support.apple.com"]').href = 'https://support.apple.com/en-us/102445'
   lang.textContent = 'RU'
   lang.lang = 'ru'
 }
@@ -29,8 +31,10 @@ function setTheme(dark) {
   theme.title = en ? (dark ? 'Light theme' : 'Dark theme') : (dark ? 'Светлая тема' : 'Темная тема')
   theme.setAttribute('aria-label', theme.title)
   url.searchParams.set('theme', dark ? 'dark' : 'light')
-  url.searchParams.set('lang', en ? 'ru' : 'en')
-  lang.href = url.href
+  const nextLanguage = en ? 'ru' : 'en'
+  const target = new URL(root.hasAttribute('data-built') ? nextLanguage + '/' : '?lang=' + nextLanguage, document.baseURI)
+  target.searchParams.set('theme', dark ? 'dark' : 'light')
+  lang.href = target.href
 }
 setTheme((url.searchParams.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark')
 theme.onclick = () => {
@@ -75,8 +79,12 @@ async function loadDownload() {
   const version = release.tag_name.slice(1)
   const name = 'FastPad-' + version + '.dmg'
   const expected = 'https://github.com/iposho/fastpad/releases/download/' + release.tag_name + '/' + name
-  if (!release.assets.some(asset => asset.name === name && asset.browser_download_url === expected)) return
+  const dmg = release.assets.find(asset => asset.name === name && asset.browser_download_url === expected)
+  if (!dmg) return
+  const size = Number.isSafeInteger(dmg.size) && dmg.size > 0
+    ? ' · ' + (dmg.size / 1e6).toLocaleString(language, {maximumFractionDigits: 2}) + (en ? ' MB' : ' МБ')
+    : ''
   document.querySelector('#download').href = expected
-  document.querySelector('#version').textContent = ' · ' + version + ' · DMG'
+  document.querySelector('#version').textContent = ' · ' + version + ' · DMG' + size
 }
 loadDownload().catch(() => {})

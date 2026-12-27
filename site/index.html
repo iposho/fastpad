@@ -4,13 +4,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="FastPad — текстовый редактор для macOS. Восстанавливает вкладки, черновики и несохраненные правки после перезагрузки.">
 <title>FastPad для Мака</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f6f0d9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c19" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="style.css">
 <script defer src="app.js"></script>
 <header>
   <strong>FastPad</strong>
   <a class="help" data-en="Guide" href="https://github.com/iposho/fastpad/blob/main/docs/help.ru.md">Справка</a>
   <a href="https://github.com/iposho/fastpad">GitHub ↗</a>
-  <a id="lang" href="?lang=en" lang="en">EN</a>
+  <a id="lang" href="en/" lang="en">EN</a>
   <button id="theme" aria-label="Темная тема">
     <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round">
       <path class="moon" d="M21 14A9.4 9.4 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/>
@@ -32,7 +38,7 @@
     <button data-en="Find with ⌘P">Найти по ⌘P</button>
   </div>
   <div class="pair demo">
-    <img class="shot" width="1520" height="920" alt="">
+    <img class="shot" width="1520" height="920" src="ru/light.png" alt="Черновик заказа №4821 во вкладке без имени">
     <aside aria-live="polite"><p></p><p></p></aside>
   </div>
   <div class="pair showcase">
@@ -54,7 +60,18 @@
     <h2 data-en="Frequently asked questions">Частые вопросы</h2>
     <details>
       <summary data-en="Do I need Xcode to install FastPad?">Нужен ли Xcode для установки?</summary>
-      <p data-en="No. Download and open the DMG and drag FastPad to Applications. The app is not notarized by Apple: if macOS warns you on first launch, choose System Settings → Privacy &amp; Security → Open Anyway.">Нет. Скачайте и откройте DMG и перетащите FastPad в «Программы». Приложение не прошло нотарификацию Apple: если macOS предупредит при первом запуске, нажмите «Все равно открыть» в «Системных настройках → Конфиденциальность и безопасность».</p>
+      <p data-en="No. Download the DMG, open it and drag FastPad to Applications. Launch FastPad from there.">Нет. Скачайте DMG, откройте его и перетащите FastPad в «Программы». Запустите FastPad из этой папки.</p>
+    </details>
+    <details>
+      <summary data-en="What if macOS blocks FastPad on first launch?">Что делать, если macOS не дает открыть FastPad?</summary>
+      <p data-en="FastPad is not notarized by Apple. If macOS cannot verify the developer, continue only if you downloaded FastPad from the official GitHub release and trust the file.">FastPad не прошел нотарификацию Apple. Если macOS не может проверить разработчика, продолжайте только в том случае, если скачали FastPad из официального релиза на GitHub и доверяете файлу.</p>
+      <ol>
+        <li data-en="Try opening FastPad from Applications, then dismiss the warning.">Попробуйте открыть FastPad из «Программ» и закройте предупреждение.</li>
+        <li data-en="Open System Settings → Privacy &amp; Security and scroll to Security.">Откройте «Системные настройки» → «Конфиденциальность и безопасность». Прокрутите до раздела «Безопасность».</li>
+        <li data-en="Next to FastPad, click Open Anyway. Confirm your choice and click Open.">Рядом с FastPad нажмите «Все равно открыть». Подтвердите действие и нажмите «Открыть».</li>
+      </ol>
+      <p data-en="If macOS says the app is damaged or will harm your Mac, do not open it.">Если macOS сообщает, что приложение повреждено или нанесет вред компьютеру, не открывайте его.</p>
+      <a href="https://support.apple.com/ru-ru/102445" data-en="Apple’s guide to opening apps safely">Инструкция Apple по безопасному открытию приложений</a>
     </details>
     <details>
       <summary data-en="What comes back after a restart?">Что вернется после перезагрузки?</summary>
