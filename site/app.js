@@ -89,3 +89,25 @@ async function loadDownload() {
   document.querySelector('#version').textContent = ' · ' + version + ' · DMG' + size
 }
 loadDownload().catch(() => {})
+
+const copyBrew = document.querySelector('#copy-brew')
+const copyStatus = document.querySelector('.brew [role=status]')
+copyBrew.title = en ? 'Copy Homebrew command' : 'Скопировать команду Homebrew'
+copyBrew.setAttribute('aria-label', copyBrew.title)
+let clearStatus
+copyBrew.onclick = async () => {
+  const code = copyBrew.querySelector('code')
+  try {
+    await navigator.clipboard.writeText(code.textContent)
+    copyStatus.textContent = en ? 'Copied' : 'Скопировано'
+  } catch {
+    const range = document.createRange()
+    range.selectNodeContents(code)
+    const selection = getSelection()
+    selection.removeAllRanges()
+    selection.addRange(range)
+    copyStatus.textContent = en ? 'Press ⌘C to copy' : 'Нажмите ⌘C'
+  }
+  clearTimeout(clearStatus)
+  clearStatus = setTimeout(() => { copyStatus.textContent = '' }, 2200)
+}

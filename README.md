@@ -36,9 +36,19 @@ Written in Swift with SwiftUI and AppKit, no external dependencies. The interfac
 
 Runs on macOS 13 or later.
 
-Ready-made builds are published on the [Releases page](https://github.com/iposho/fastpad/releases). They are not notarized, so macOS warns about a downloaded build: allow it in System Settings → Privacy & Security → Open Anyway.
+[Download the latest DMG](https://github.com/iposho/fastpad/releases/latest) or install with [Homebrew](https://github.com/iposho/homebrew-tap):
 
-If there is no release yet, or you prefer to build the app yourself, you need Xcode or the Swift Command Line Tools with the macOS 26 SDK:
+```sh
+brew install --cask iposho/tap/fastpad
+```
+
+If you installed FastPad manually, quit it and move the existing app out of Applications before switching to Homebrew. Leave your session folder in place. To update, run `brew upgrade --cask iposho/tap/fastpad`.
+
+FastPad is not notarized by Apple. See the [installation FAQ](https://iposho.github.io/fastpad/en/#install) if macOS blocks the first launch.
+
+### Build from source
+
+You need Xcode or the Swift Command Line Tools with the macOS 26 SDK.
 
 ```bash
 git clone https://github.com/iposho/fastpad.git
