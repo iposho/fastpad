@@ -8,8 +8,8 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#f6f0d9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1c1c19" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151618" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="style.css">
 <script defer src="app.js"></script>
 <header>
@@ -25,33 +25,39 @@
   </button>
 </header>
 <main>
-  <div class="pair intro">
-    <h1 data-en="FastPad for Mac">FastPad для Мака</h1>
-<p data-en="A text editor for drafts and data. After a restart, press ⌘P to find a note by order number, even if you never saved it to a file.">Текстовый редактор для черновиков и данных. После перезагрузки нажмите ⌘P и найдите заметку по номеру заказа. Даже если вы не сохраняли ее в файл.</p>
-  </div>
-  <div class="download">
-    <a id="download" href="https://github.com/iposho/fastpad/releases/latest" data-en="Download for Mac">Скачать для Мака</a>
-    <span><span data-en="macOS 13 or later">macOS 13 и новее</span><span id="version" aria-live="polite"></span></span>
-    <a id="changes" href="https://github.com/iposho/fastpad/releases/latest" data-en="What’s new">Что нового</a>
-  </div>
-  <div class="brew">
-    <span data-en="Or use Homebrew">Или через Homebrew</span>
-    <button id="copy-brew" type="button">
-      <code>brew install --cask iposho/tap/fastpad</code>
-      <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-        <rect x="7" y="7" width="10" height="11" rx="2"/>
-        <path d="M13 4V3a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/>
-      </svg>
-    </button>
-    <span role="status"></span>
-  </div>
-  <div class="steps">
-    <button data-en="Draft after restart">Черновик после запуска</button>
-    <button data-en="Find with ⌘P">Найти по ⌘P</button>
-  </div>
-  <div class="pair demo">
-    <img class="shot" width="1520" height="920" src="ru/light.png" alt="Черновик заказа №4821 во вкладке без имени">
-    <aside aria-live="polite"><p></p><p></p></aside>
+  <div class="lead">
+    <div>
+      <div class="intro">
+        <h1 data-en="FastPad for Mac">FastPad для Мака</h1>
+        <p data-en="A text editor for drafts and data. After a restart, press ⌘P to find a note by order number, even if you never saved it to a file.">Текстовый редактор для черновиков и данных. После перезагрузки нажмите ⌘P и найдите заметку по номеру заказа. Даже если вы не сохраняли ее в файл.</p>
+      </div>
+      <div class="download">
+        <a id="download" href="https://github.com/iposho/fastpad/releases/latest" data-en="Download for Mac">Скачать для Мака</a>
+        <span><span data-en="macOS 13 or later">macOS 13 и новее</span><span id="version" aria-live="polite"></span></span>
+        <a id="changes" href="https://github.com/iposho/fastpad/releases/latest" data-en="What’s new">Что нового</a>
+      </div>
+      <div class="brew">
+        <span data-en="Or use Homebrew">Или через Homebrew</span>
+        <button id="copy-brew" type="button">
+          <code>brew install --cask iposho/tap/fastpad</code>
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <rect x="7" y="7" width="10" height="11" rx="2"/>
+            <path d="M13 4V3a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/>
+          </svg>
+        </button>
+        <span role="status"></span>
+      </div>
+    </div>
+    <div>
+      <div class="steps">
+        <button data-en="Draft after restart">Черновик после запуска</button>
+        <button data-en="Find with ⌘P">Найти по ⌘P</button>
+      </div>
+      <div class="demo">
+        <img class="shot" width="1520" height="920" src="ru/light.png" alt="Черновик заказа №4821 во вкладке без имени">
+        <aside aria-live="polite"><p></p><p></p></aside>
+      </div>
+    </div>
   </div>
   <div class="pair showcase">
     <picture>
@@ -64,62 +70,76 @@
     </div>
   </div>
   <section>
-    <article><h3 data-en="Check payments">Сверить платежи</h3><p data-en="Open orders.csv and filter for 4821. Only matching rows remain visible. The file stays untouched.">Откройте orders.csv и введите 4821 в фильтре. В таблице останутся строки с этим номером. Исходный файл не изменится.</p></article>
-    <article><h3 data-en="Check a config">Проверить настройки</h3><p data-en="Paste YAML into a new tab. If there’s a syntax error, FastPad points you to the line.">Вставьте YAML в новую вкладку. Если в тексте ошибка, FastPad покажет номер строки.</p></article>
-    <article><h3 data-en="Share your notes">Передать коллеге</h3><p data-en="Press ⌘S to save your draft as Markdown and attach it to a ticket.">Нажмите ⌘S и сохраните черновик в Markdown. Теперь его можно приложить к задаче.</p></article>
+    <article>
+      <svg viewBox="0 0 56 48" fill="currentColor" aria-hidden="true"><path d="M0 0h56v9H0z"/><path fill="#205def" d="M0 13h12v35H0zM16 13h40v9H16zM16 26h40v9H16z"/><path fill="#f04d2c" d="M16 39h40v9H16z"/></svg>
+      <h3 data-en="Check payments">Сверить платежи</h3>
+      <p data-en="Open orders.csv and filter for 4821. Only matching rows remain visible. The file stays untouched.">Откройте orders.csv и введите 4821 в фильтре. В таблице останутся строки с этим номером. Исходный файл не изменится.</p>
+    </article>
+    <article>
+      <svg viewBox="0 0 56 48" fill="currentColor" aria-hidden="true"><path d="M0 0h19v8H8v32h11v8H0zM56 0H37v8h11v32H37v8h19z"/><path fill="#205def" d="M15 15h26v7H15z"/><path fill="#f04d2c" d="M15 26h18v7H15z"/></svg>
+      <h3 data-en="Check a config">Проверить настройки</h3>
+      <p data-en="Paste YAML into a new tab. If there’s a syntax error, FastPad points you to the line.">Вставьте YAML в новую вкладку. Если в тексте ошибка, FastPad покажет номер строки.</p>
+    </article>
+    <article>
+      <svg viewBox="0 0 56 48" fill="currentColor" aria-hidden="true"><path fill="#205def" d="M0 7h9v32h33v9H0z"/><path d="M24 0h31v30h-9V9H24z"/><path stroke="#f04d2c" stroke-width="9" d="M19 34L43 10"/></svg>
+      <h3 data-en="Share your notes">Передать коллеге</h3>
+      <p data-en="Press ⌘S to save your draft as Markdown and attach it to a ticket.">Нажмите ⌘S и сохраните черновик в Markdown. Теперь его можно приложить к задаче.</p>
+    </article>
   </section>
   <div class="faq" id="install">
     <h2 data-en="Frequently asked questions">Частые вопросы</h2>
-    <details>
-      <summary data-en="Do I need Xcode to install FastPad?">Нужен ли Xcode для установки?</summary>
-      <p data-en="No. Download the DMG, open it and drag FastPad to Applications. Launch FastPad from there.">Нет. Скачайте DMG, откройте его и перетащите FastPad в «Программы». Запустите FastPad из этой папки.</p>
-      <p data-en="Switching to Homebrew? Quit FastPad and move your existing copy out of Applications first. Leave the session folder in place.">Переходите на Homebrew? Выйдите из FastPad и перенесите прежнюю копию из «Программ» в другую папку. Папку с черновиками оставьте на месте.</p>
-    </details>
-    <details>
-      <summary data-en="What if macOS blocks FastPad on first launch?">Что делать, если macOS не дает открыть FastPad?</summary>
-      <p data-en="FastPad is not notarized by Apple. If macOS cannot verify the developer, continue only if you downloaded FastPad from the official GitHub release and trust the file.">FastPad не прошел нотарификацию Apple. Если macOS не может проверить разработчика, продолжайте только в том случае, если скачали FastPad из официального релиза на GitHub и доверяете файлу.</p>
-      <ol>
-        <li data-en="Try opening FastPad from Applications, then dismiss the warning.">Попробуйте открыть FastPad из «Программ» и закройте предупреждение.</li>
-        <li data-en="Open System Settings → Privacy &amp; Security and scroll to Security.">Откройте «Системные настройки» → «Конфиденциальность и безопасность». Прокрутите до раздела «Безопасность».</li>
-        <li data-en="Next to FastPad, click Open Anyway. Confirm your choice and click Open.">Рядом с FastPad нажмите «Все равно открыть». Подтвердите действие и нажмите «Открыть».</li>
-      </ol>
-      <p data-en="If macOS says the app is damaged or will harm your Mac, do not open it.">Если macOS сообщает, что приложение повреждено или нанесет вред компьютеру, не открывайте его.</p>
-      <a href="https://support.apple.com/ru-ru/102445" data-en="Apple’s guide to opening apps safely">Инструкция Apple по безопасному открытию приложений</a>
-    </details>
-    <details>
-      <summary data-en="What comes back after a restart?">Что вернется после перезагрузки?</summary>
-      <p data-en="Reopen FastPad to restore your tabs, drafts, unsaved edits and cursor position. Undo history starts fresh.">Откройте FastPad. Вернутся вкладки, текст черновиков, несохраненные правки и положение курсора. История отмены начнется заново.</p>
-    </details>
-    <details>
-      <summary data-en="When do I press ⌘S?">Когда нажимать ⌘S?</summary>
-      <p data-en="When you need a file to share, or want to write changes to an existing file. You can turn on Auto Save for files in Settings.">Когда нужен файл. Например, чтобы отправить заметку коллеге. Если файл уже есть, ⌘S запишет в него правки. Автосохранение в файл включается отдельно в настройках.</p>
-    </details>
-    <details>
-      <summary data-en="Can I reopen a closed draft?">Как вернуть случайно закрытый черновик?</summary>
-      <p data-en="Press ⇧⌘T. FastPad keeps the last 20 closed tabs by default. You can change the limit or turn off history in Settings.">Нажмите ⇧⌘T. По умолчанию FastPad помнит 20 последних закрытых вкладок. В настройках можно изменить это число или отключить историю.</p>
-    </details>
-    <details>
-      <summary data-en="Will filtering a CSV change the file?">Фильтр CSV изменит исходный файл?</summary>
-      <p data-en="No. Filtering and sorting only change the view. JSON and YAML validation also leave the text alone. Pretty Print edits the formatting.">Нет. Фильтр и сортировка меняют только вид таблицы. Проверка JSON и YAML тоже не меняет текст. А вот Pretty Print меняет отступы в редакторе.</p>
-    </details>
-    <details>
-      <summary data-en="Where are drafts stored?">Где хранятся черновики?</summary>
-      <p data-en="In the FastPad session folder on your Mac. Drafts are plain text. Keep passwords and access keys elsewhere.">На вашем Маке, в папке сессии FastPad. Текст не зашифрован. Не храните здесь пароли и ключи доступа.</p>
-    </details>
-    <details>
-      <summary data-en="Build from source">Собрать из исходников</summary>
-      <p data-en="Install Xcode or the Command Line Tools with the macOS 26 SDK. Run these commands in Terminal.">Установите Xcode или Command Line Tools с SDK macOS 26. Выполните команды в Терминале.</p>
-      <pre>git clone --branch main https://github.com/iposho/fastpad.git
+    <div>
+      <details>
+        <summary data-en="Do I need Xcode to install FastPad?">Нужен ли Xcode для установки?</summary>
+        <p data-en="No. Download the DMG, open it and drag FastPad to Applications. Launch FastPad from there.">Нет. Скачайте DMG, откройте его и перетащите FastPad в «Программы». Запустите FastPad из этой папки.</p>
+        <p data-en="Switching to Homebrew? Quit FastPad and move your existing copy out of Applications first. Leave the session folder in place.">Переходите на Homebrew? Выйдите из FastPad и перенесите прежнюю копию из «Программ» в другую папку. Папку с черновиками оставьте на месте.</p>
+      </details>
+      <details>
+        <summary data-en="What if macOS blocks FastPad on first launch?">Что делать, если macOS не дает открыть FastPad?</summary>
+        <p data-en="FastPad is not notarized by Apple. If macOS cannot verify the developer, continue only if you downloaded FastPad from the official GitHub release and trust the file.">FastPad не прошел нотарификацию Apple. Если macOS не может проверить разработчика, продолжайте только в том случае, если скачали FastPad из официального релиза на GitHub и доверяете файлу.</p>
+        <ol>
+          <li data-en="Try opening FastPad from Applications, then dismiss the warning.">Попробуйте открыть FastPad из «Программ» и закройте предупреждение.</li>
+          <li data-en="Open System Settings → Privacy &amp; Security and scroll to Security.">Откройте «Системные настройки» → «Конфиденциальность и безопасность». Прокрутите до раздела «Безопасность».</li>
+          <li data-en="Next to FastPad, click Open Anyway. Confirm your choice and click Open.">Рядом с FastPad нажмите «Все равно открыть». Подтвердите действие и нажмите «Открыть».</li>
+        </ol>
+        <p data-en="If macOS says the app is damaged or will harm your Mac, do not open it.">Если macOS сообщает, что приложение повреждено или нанесет вред компьютеру, не открывайте его.</p>
+        <a href="https://support.apple.com/ru-ru/102445" data-en="Apple’s guide to opening apps safely">Инструкция Apple по безопасному открытию приложений</a>
+      </details>
+      <details>
+        <summary data-en="What comes back after a restart?">Что вернется после перезагрузки?</summary>
+        <p data-en="Reopen FastPad to restore your tabs, drafts, unsaved edits and cursor position. Undo history starts fresh.">Откройте FastPad. Вернутся вкладки, текст черновиков, несохраненные правки и положение курсора. История отмены начнется заново.</p>
+      </details>
+      <details>
+        <summary data-en="When do I press ⌘S?">Когда нажимать ⌘S?</summary>
+        <p data-en="When you need a file to share, or want to write changes to an existing file. You can turn on Auto Save for files in Settings.">Когда нужен файл. Например, чтобы отправить заметку коллеге. Если файл уже есть, ⌘S запишет в него правки. Автосохранение в файл включается отдельно в настройках.</p>
+      </details>
+      <details>
+        <summary data-en="Can I reopen a closed draft?">Как вернуть случайно закрытый черновик?</summary>
+        <p data-en="Press ⇧⌘T. FastPad keeps the last 20 closed tabs by default. You can change the limit or turn off history in Settings.">Нажмите ⇧⌘T. По умолчанию FastPad помнит 20 последних закрытых вкладок. В настройках можно изменить это число или отключить историю.</p>
+      </details>
+      <details>
+        <summary data-en="Will filtering a CSV change the file?">Фильтр CSV изменит исходный файл?</summary>
+        <p data-en="No. Filtering and sorting only change the view. JSON and YAML validation also leave the text alone. Pretty Print edits the formatting.">Нет. Фильтр и сортировка меняют только вид таблицы. Проверка JSON и YAML тоже не меняет текст. А вот Pretty Print меняет отступы в редакторе.</p>
+      </details>
+      <details>
+        <summary data-en="Where are drafts stored?">Где хранятся черновики?</summary>
+        <p data-en="In the FastPad session folder on your Mac. Drafts are plain text. Keep passwords and access keys elsewhere.">На вашем Маке, в папке сессии FastPad. Текст не зашифрован. Не храните здесь пароли и ключи доступа.</p>
+      </details>
+      <details>
+        <summary data-en="Build from source">Собрать из исходников</summary>
+        <p data-en="Install Xcode or the Command Line Tools with the macOS 26 SDK. Run these commands in Terminal.">Установите Xcode или Command Line Tools с SDK macOS 26. Выполните команды в Терминале.</p>
+        <pre>git clone --branch main https://github.com/iposho/fastpad.git
 cd fastpad
 scripts/build.sh
 open build/FastPad.app</pre>
-      <p data-en="To keep FastPad in Applications, quit the app and copy FastPad.app from the build folder to Applications. The build is signed ad hoc.">Чтобы установить FastPad, выйдите из программы и перенесите FastPad.app из папки build в «Программы». У сборки локальная подпись ad hoc.</p>
-    </details>
+        <p data-en="To keep FastPad in Applications, quit the app and copy FastPad.app from the build folder to Applications. The build is signed ad hoc.">Чтобы установить FastPad, выйдите из программы и перенесите FastPad.app из папки build в «Программы». У сборки локальная подпись ad hoc.</p>
+      </details>
+    </div>
   </div>
 </main>
 <footer>
   <p data-en="Free for personal and work use (MIT License). FastPad stores drafts on your Mac as plain text.">Бесплатно для личного и рабочего использования (лицензия MIT). FastPad хранит черновики на Маке открытым текстом.</p>
-  <a href="https://kuzyak.in/" data-en="Pavel Kuzyakin">Павел Кузякин</a>
+  <a href="https://kuzyak.in/" data-en="© Pavel Kuzyakin">© Павел Кузякин</a>
   <a href="https://github.com/iposho/fastpad/blob/main/LICENSE.md" data-en="License">Лицензия</a>
   <a class="help" href="https://github.com/iposho/fastpad/blob/main/docs/help.ru.md" data-en="Guide">Справка</a>
   <a href="https://github.com/iposho/fastpad" data-en="Source ↗">Код на GitHub ↗</a>
