@@ -85,6 +85,7 @@ async function loadDownload() {
     ? ' · ' + (dmg.size / 1e6).toLocaleString(language, {maximumFractionDigits: 2}) + (en ? ' MB' : ' МБ')
     : ''
   document.querySelector('#download').href = expected
+  document.querySelector('#changes').href = 'https://github.com/iposho/fastpad/releases/tag/' + release.tag_name
   document.querySelector('#version').textContent = ' · ' + version + ' · DMG' + size
 }
 loadDownload().catch(() => {})
