@@ -139,6 +139,7 @@ final class FastPadTextView: NSTextView, NSTextStorageDelegate {
     var syncedRevision = 0
     var appliedWordWrap: Bool?
     var appliedBaselineOffset: CGFloat = 0
+    var showInvisibles: Bool = false
 
     // MARK: Line index
 
@@ -674,6 +675,102 @@ final class FastPadTextView: NSTextView, NSTextStorageDelegate {
             }
         }
     }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        if showInvisibles {
+            drawInvisibles(in: dirtyRect)
+        }
+    }
+
+    private func drawInvisibles(in dirtyRect: NSRect) {
+        guard let layoutManager, let textContainer, let storage = textStorage, storage.length > 0 else { return }
+        let origin = textContainerOrigin
+        let localRect = dirtyRect.offsetBy(dx: -origin.x, dy: -origin.y)
+        let glyphRange = layoutManager.glyphRange(forBoundingRect: localRect, in: textContainer)
+        guard glyphRange.length > 0 else { return }
+
+        let ns = storage.mutableString as NSString
+        let editorFont = self.font ?? NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+        let markerColor = NSColor.tertiaryLabelColor
+        let markerFontSize = max(8, editorFont.pointSize * 0.85)
+        let markerFont = NSFont.systemFont(ofSize: markerFontSize, weight: .regular)
+        let markerAttrs: [NSAttributedString.Key: Any] = [
+            .font: markerFont,
+            .foregroundColor: markerColor,
+        ]
+        let newlineGlyph = "¬" as NSString
+        let crGlyph = "↵" as NSString
+        let newlineSize = newlineGlyph.size(withAttributes: markerAttrs)
+        let crSize = crGlyph.size(withAttributes: markerAttrs)
+
+        let charRange = layoutManager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
+        let end = min(NSMaxRange(charRange), ns.length)
+        let numGlyphs = layoutManager.numberOfGlyphs
+        let dotSize = max(2.0, min(3.0, editorFont.pointSize * 0.16))
+
+        markerColor.setFill()
+        markerColor.setStroke()
+
+        var i = charRange.location
+        while i < end {
+            let ch = ns.character(at: i)
+            if ch == 0x20 || ch == 0x09 || ch == 0x0A || ch == 0x0D {
+                let gIndex = layoutManager.glyphIndexForCharacter(at: i)
+                guard gIndex < numGlyphs else { i += 1; continue }
+                let loc = layoutManager.location(forGlyphAt: gIndex)
+                let fragment = layoutManager.lineFragmentRect(forGlyphAt: gIndex, effectiveRange: nil)
+                let rect = layoutManager.boundingRect(forGlyphRange: NSRange(location: gIndex, length: 1), in: textContainer)
+                let baseY = origin.y + fragment.origin.y
+                let baselineY = baseY + fragment.height + editorFont.descender - appliedBaselineOffset
+
+                switch ch {
+                case 0x20: // Space -> small crisp dot
+                    let cx = origin.x + rect.midX
+                    let cy = baselineY - editorFont.xHeight * 0.5
+                    let dotRect = NSRect(x: cx - dotSize / 2, y: cy - dotSize / 2, width: dotSize, height: dotSize)
+                    if dotRect.intersects(dirtyRect) {
+                        NSBezierPath(ovalIn: dotRect).fill()
+                    }
+                case 0x09: // Tab -> thin arrow
+                    let startX = origin.x + loc.x + 2
+                    let endX = origin.x + rect.maxX - 2
+                    let y = baselineY - editorFont.xHeight * 0.45
+                    if endX > startX + 3 {
+                        let path = NSBezierPath()
+                        path.lineWidth = 1.0
+                        path.move(to: NSPoint(x: startX, y: y))
+                        path.line(to: NSPoint(x: endX, y: y))
+                        path.move(to: NSPoint(x: endX - 3, y: y - 2.5))
+                        path.line(to: NSPoint(x: endX, y: y))
+                        path.line(to: NSPoint(x: endX - 3, y: y + 2.5))
+                        if path.bounds.insetBy(dx: -1, dy: -1).intersects(dirtyRect) {
+                            path.stroke()
+                        }
+                    }
+                case 0x0A: // LF -> ¬
+                    let drawPoint = NSPoint(
+                        x: origin.x + loc.x + 1,
+                        y: baselineY - markerFont.ascender
+                    )
+                    if NSRect(origin: drawPoint, size: newlineSize).intersects(dirtyRect) {
+                        newlineGlyph.draw(at: drawPoint, withAttributes: markerAttrs)
+                    }
+                case 0x0D: // CR -> ↵
+                    let drawPoint = NSPoint(
+                        x: origin.x + loc.x + 1,
+                        y: baselineY - markerFont.ascender
+                    )
+                    if NSRect(origin: drawPoint, size: crSize).intersects(dirtyRect) {
+                        crGlyph.draw(at: drawPoint, withAttributes: markerAttrs)
+                    }
+                default:
+                    break
+                }
+            }
+            i += 1
+        }
+    }
 }
 
 struct EditorView: NSViewRepresentable {
@@ -685,6 +782,7 @@ struct EditorView: NSViewRepresentable {
     let useSpacesForTab: Bool
     let wordWrap: Bool
     let lineNumbers: Bool
+    let showInvisibles: Bool
     let syntaxEnabled: Bool
     let onContentChanged: () -> Void
     let onCursorChanged: (NSRange) -> Void
@@ -714,6 +812,7 @@ struct EditorView: NSViewRepresentable {
         textView.delegate = coordinator
         textView.tabWidth = tabWidth
         textView.useSpacesForTab = useSpacesForTab
+        textView.showInvisibles = showInvisibles
 
         let swapped = scrollView.superview !== container
         if swapped {
@@ -725,6 +824,10 @@ struct EditorView: NSViewRepresentable {
         }
         applyWordWrap(to: scrollView, textView: textView)
         if scrollView.rulersVisible != lineNumbers { scrollView.rulersVisible = lineNumbers }
+        if textView.showInvisibles != showInvisibles {
+            textView.showInvisibles = showInvisibles
+            textView.needsDisplay = true
+        }
 
         let highlightFormat = syntaxEnabled ? tab.format : .plainText
         var needsHighlight = swapped || textView.highlightedFormat != highlightFormat
@@ -832,6 +935,7 @@ struct EditorView: NSViewRepresentable {
         textView.textContainerInset = NSSize(width: 14, height: 14)
         textView.tabWidth = tabWidth
         textView.useSpacesForTab = useSpacesForTab
+        textView.showInvisibles = showInvisibles
 
         let scrollView = NSScrollView()
         scrollView.documentView = textView

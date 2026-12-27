@@ -393,6 +393,7 @@ struct FastPadApp: App {
 
                 Toggle(L10n.tr("Line Numbers", "Номера строк"), isOn: $session.lineNumbers)
                 Toggle(L10n.tr("Word Wrap", "Перенос строк"), isOn: $session.wordWrap)
+                Toggle(L10n.tr("Invisible Characters", "Невидимые символы"), isOn: $session.showInvisibles)
 
                 Divider()
 
@@ -443,6 +444,13 @@ struct FastPadApp: App {
                     .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
                     .disabled(session.tabs.count < number && number != 9)
                 }
+
+                Divider()
+
+                Button(L10n.tr("Compare Tabs…", "Сравнить вкладки…")) {
+                    DiffWindowController.shared.show()
+                }
+                .disabled(session.tabs.count < 2)
             }
 
             CommandMenu(L10n.tr("Format", "Формат")) {

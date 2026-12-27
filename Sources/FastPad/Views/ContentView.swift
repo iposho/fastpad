@@ -118,6 +118,7 @@ struct ContentView: View {
             useSpacesForTab: tab.format == .yaml || session.useSpacesForTab,
             wordWrap: session.wordWrap,
             lineNumbers: session.lineNumbers,
+            showInvisibles: session.showInvisibles,
             syntaxEnabled: session.syntaxEnabled,
             onContentChanged: { session.markContentChanged(for: tab) },
             onCursorChanged: { range in session.markCursorChanged(for: tab, range: range) }
