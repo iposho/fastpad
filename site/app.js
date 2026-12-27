@@ -21,7 +21,7 @@ if (en && !pageLanguage) {
   root.lang = 'en'
   for (const node of document.querySelectorAll('[data-en]')) node.textContent = node.dataset.en
   for (const link of document.querySelectorAll('.help')) link.href = link.href.replace('.ru.', '.en.')
-  document.title = 'FastPad — Mac text editor with automatic draft recovery'
+  document.title = 'FastPad — a Mac text editor that remembers your drafts'
   document.querySelector('a[href*="support.apple.com"]').href = 'https://support.apple.com/en-us/102445'
   lang.textContent = 'RU'
   lang.lang = 'ru'
@@ -86,6 +86,45 @@ async function loadDownload() {
     : ''
   document.querySelector('#download').href = expected
   document.querySelector('#changes').href = 'https://github.com/iposho/fastpad/releases/tag/' + release.tag_name
-  document.querySelector('#version').textContent = ' · ' + version + ' · DMG' + size
+  document.querySelector('#version').textContent = version + ' · DMG' + size
 }
 loadDownload().catch(() => {})
+
+const copyBrew = document.querySelector('#copy-brew')
+const copyStatus = document.querySelector('.brew [role=status]')
+copyBrew.title = en ? 'Copy Homebrew command' : 'Скопировать команду Homebrew'
+copyBrew.setAttribute('aria-label', copyBrew.title)
+let clearStatus
+copyBrew.onclick = async () => {
+  const code = copyBrew.querySelector('code')
+  try {
+    await navigator.clipboard.writeText(code.textContent)
+    copyStatus.textContent = en ? 'Copied' : 'Скопировано'
+  } catch {
+    const range = document.createRange()
+    range.selectNodeContents(code)
+    const selection = getSelection()
+    selection.removeAllRanges()
+    selection.addRange(range)
+    copyStatus.textContent = en ? 'Press ⌘C to copy' : 'Нажмите ⌘C'
+  }
+  clearTimeout(clearStatus)
+  clearStatus = setTimeout(() => { copyStatus.textContent = '' }, 2200)
+}
+
+// Localized pages have a parent base URL for shared assets.
+const firstLaunch = document.querySelector('.first-launch')
+const gatekeeper = document.querySelector('#gatekeeper')
+function revealInstallationHelp() {
+  if (location.hash !== '#gatekeeper') return
+  gatekeeper.open = true
+  gatekeeper.scrollIntoView({block: 'start'})
+}
+firstLaunch.addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  location.hash = 'gatekeeper'
+  revealInstallationHelp()
+})
+window.addEventListener('hashchange', revealInstallationHelp)
+revealInstallationHelp()
