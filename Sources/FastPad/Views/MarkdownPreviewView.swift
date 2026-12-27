@@ -6,162 +6,629 @@ struct MarkdownPreviewView: View {
     let baseFontSize: CGFloat
     var directory: URL? = nil
 
-    private var blocks: [MarkdownBlock] {
-        MarkdownBlockParser.parse(markdown)
-    }
-
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                if blocks.isEmpty {
-                    Text(L10n.tr("Empty document", "Пустой документ"))
-                        .foregroundColor(.secondary)
-                        .italic()
-                } else {
-                    ForEach(blocks) { block in
-                        blockView(for: block)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-        }
+        MarkdownTextView(
+            markdown: markdown,
+            baseFontSize: baseFontSize,
+            directory: directory
+        )
         .background(Color(nsColor: .textBackgroundColor))
     }
+}
 
-    @ViewBuilder
-    private func blockView(for block: MarkdownBlock) -> some View {
-        switch block.kind {
-        case .heading(let level, let text):
-            VStack(alignment: .leading, spacing: 4) {
-                inlineText(text)
-                    .font(.system(size: headingSize(for: level), weight: .semibold))
-                if level <= 2 {
-                    Divider()
-                }
-            }
-            .padding(.top, level == 1 ? 6 : 2)
+private struct MarkdownTextView: NSViewRepresentable {
+    let markdown: String
+    let baseFontSize: CGFloat
+    let directory: URL?
 
-        case .paragraph(let text):
-            inlineText(text)
-                .font(.system(size: baseFontSize + 1))
-                .lineSpacing(4)
-                .textSelection(.enabled)
-
-        case .codeBlock(let language, let code):
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text(language.isEmpty ? L10n.tr("code", "код") : language)
-                        .font(.caption.monospaced())
-                        .foregroundColor(.secondary)
-                    Spacer()
-                    Button {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(code, forType: .string)
-                    } label: {
-                        Image(systemName: "doc.on.doc")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.borderless)
-                    .help(L10n.tr("Copy code", "Копировать код"))
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Color.primary.opacity(0.05))
-
-                ScrollView(.horizontal, showsIndicators: true) {
-                    Text(code)
-                        .font(.system(size: max(11, baseFontSize - 1), design: .monospaced))
-                        .textSelection(.enabled)
-                        .padding(10)
-                }
-            }
-            .background(Color.primary.opacity(0.04))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(Color.primary.opacity(0.1), lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-
-        case .task(let checked, let text):
-            HStack(alignment: .firstTextBaseline) {
-                Image(systemName: checked ? "checkmark.square.fill" : "square")
-                    .accessibilityLabel(checked ? L10n.tr("Completed", "Выполнено") : L10n.tr("Pending", "Не выполнено"))
-                inlineText(text).textSelection(.enabled)
-            }.font(.system(size: baseFontSize + 1))
-
-        case .table(let rows):
-            ScrollView(.horizontal) {
-                Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-                    ForEach(rows.indices, id: \.self) { row in
-                        GridRow {
-                            ForEach(rows[row].indices, id: \.self) { col in
-                                inlineText(rows[row][col])
-                                    .font(.system(size: baseFontSize, weight: row == 0 ? .semibold : .regular))
-                                    .textSelection(.enabled)
-                                    .padding(6)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-                        .background(Color.primary.opacity(row == 0 ? 0.09 : (row % 2 == 0 ? 0.04 : 0)))
-                    }
-                }
-            }
-
-        case .image(let alt, let path):
-            MarkdownImage(alt: alt, path: path, directory: directory)
-                .id(directory?.absoluteString.appending(path) ?? path)
-
-        case .bulletItem(let text):
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("•")
-                    .font(.system(size: baseFontSize + 1, weight: .bold))
-                    .foregroundColor(.secondary)
-                inlineText(text)
-                    .font(.system(size: baseFontSize + 1))
-                    .textSelection(.enabled)
-            }
-            .padding(.leading, 8)
-
-        case .numberedItem(let number, let text):
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(number).")
-                    .font(.system(size: baseFontSize + 1, design: .monospaced))
-                    .foregroundColor(.secondary)
-                inlineText(text)
-                    .font(.system(size: baseFontSize + 1))
-                    .textSelection(.enabled)
-            }
-            .padding(.leading, 8)
-
-        case .blockquote(let text):
-            HStack(alignment: .top, spacing: 10) {
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(Color.accentColor.opacity(0.6))
-                    .frame(width: 3)
-                inlineText(text)
-                    .font(.system(size: baseFontSize + 1))
-                    .foregroundColor(.secondary)
-                    .textSelection(.enabled)
-            }
-            .padding(.vertical, 2)
-
-        case .divider:
-            Divider().padding(.vertical, 4)
-        }
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
     }
 
-    private func inlineText(_ raw: String) -> Text {
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSScrollView()
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = false
+        scrollView.autohidesScrollers = true
+        scrollView.drawsBackground = true
+        scrollView.backgroundColor = .textBackgroundColor
+        scrollView.automaticallyAdjustsContentInsets = false
+
+        let textView = PreviewTextView()
+        textView.delegate = context.coordinator
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.isRichText = true
+        textView.usesFontPanel = false
+        textView.drawsBackground = true
+        textView.backgroundColor = .textBackgroundColor
+        textView.textContainerInset = NSSize(width: 20, height: 20)
+        textView.isHorizontallyResizable = false
+        textView.isVerticallyResizable = true
+        textView.autoresizingMask = [.width]
+        textView.textContainer?.widthTracksTextView = true
+        textView.textContainer?.lineFragmentPadding = 0
+        textView.linkTextAttributes = [
+            .foregroundColor: NSColor.linkColor,
+            .underlineStyle: NSUnderlineStyle.single.rawValue,
+            .cursor: NSCursor.pointingHand
+        ]
+
+        scrollView.documentView = textView
+        context.coordinator.textView = textView
+        context.coordinator.update(markdown: markdown, baseFontSize: baseFontSize, directory: directory, force: true)
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.update(markdown: markdown, baseFontSize: baseFontSize, directory: directory)
+    }
+
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        weak var textView: PreviewTextView?
+        private var lastMarkdown: String?
+        private var lastFontSize: CGFloat?
+        private var lastDirectory: URL?
+        private var codeBlocks: [Int: String] = [:]
+        private var remoteImages: [Int: RemoteImageTarget] = [:]
+        private var localTasks: [Task<Void, Never>] = []
+        private var remoteTasks: [Task<Void, Never>] = []
+        private var renderGeneration = 0
+
+        struct RemoteImageTarget {
+            let url: URL
+            let alt: String
+            let token: String
+        }
+
+        func update(markdown: String, baseFontSize: CGFloat, directory: URL?, force: Bool = false) {
+            if !force && lastMarkdown == markdown && lastFontSize == baseFontSize && lastDirectory == directory {
+                return
+            }
+            guard let textView else { return }
+
+            let savedOrigin = textView.enclosingScrollView?.contentView.bounds.origin ?? .zero
+            let savedSelection = textView.selectedRange()
+
+            lastMarkdown = markdown
+            lastFontSize = baseFontSize
+            lastDirectory = directory
+            renderGeneration += 1
+            let generation = renderGeneration
+
+            localTasks.forEach { $0.cancel() }
+            localTasks.removeAll()
+            remoteTasks.forEach { $0.cancel() }
+            remoteTasks.removeAll()
+
+            let blocks = MarkdownBlockParser.parse(markdown)
+            let result = MarkdownAttributedBuilder.build(
+                blocks: blocks,
+                baseFontSize: baseFontSize,
+                directory: directory
+            )
+            codeBlocks = result.codeBlocks
+            remoteImages = result.remoteImages
+
+            textView.textStorage?.setAttributedString(result.attributedString)
+
+            if let storage = textView.textStorage, savedSelection.location != NSNotFound {
+                let len = storage.length
+                let loc = min(savedSelection.location, len)
+                let length = min(savedSelection.length, len - loc)
+                textView.setSelectedRange(NSRange(location: loc, length: length))
+            }
+
+            if !force, let clipView = textView.enclosingScrollView?.contentView {
+                clipView.scroll(to: savedOrigin)
+                textView.enclosingScrollView?.reflectScrolledClipView(clipView)
+            }
+
+            for pending in result.localImages {
+                let task = Task.detached { [weak self] in
+                    guard let directory = pending.directory, !pending.path.contains("://") else { return }
+                    let url = URL(fileURLWithPath: pending.path.removingPercentEncoding ?? pending.path, relativeTo: directory)
+                    guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+                          let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+                          let image = NSImage(data: data),
+                          !Task.isCancelled else { return }
+                    await MainActor.run {
+                        self?.replaceImageToken(pending.token, with: image, alt: pending.alt, generation: generation)
+                    }
+                }
+                localTasks.append(task)
+            }
+        }
+
+        func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+            guard let url = (link as? URL) ?? (link as? String).flatMap(URL.init(string:)) else {
+                return false
+            }
+            if url.scheme == "fastpad-copy",
+               let index = Int(url.host ?? ""),
+               let code = codeBlocks[index] {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(code, forType: .string)
+                return true
+            }
+            if url.scheme == "fastpad-load-image",
+               let index = Int(url.host ?? ""),
+               let target = remoteImages.removeValue(forKey: index) {
+                let generation = renderGeneration
+                let task = Task { [weak self] in
+                    guard let (data, _) = try? await URLSession.shared.data(from: target.url),
+                          let image = NSImage(data: data),
+                          !Task.isCancelled else { return }
+                    await MainActor.run {
+                        self?.replaceImageToken(target.token, with: image, alt: target.alt, generation: generation)
+                    }
+                }
+                remoteTasks.append(task)
+                return true
+            }
+            return false
+        }
+
+        private func replaceImageToken(_ token: String, with image: NSImage, alt: String, generation: Int) {
+            guard generation == renderGeneration,
+                  let textView,
+                  let storage = textView.textStorage else { return }
+            let fullRange = NSRange(location: 0, length: storage.length)
+            var foundRange: NSRange?
+            storage.enumerateAttribute(.fastpadImageToken, in: fullRange, options: []) { value, range, stop in
+                if let str = value as? String, str == token {
+                    foundRange = range
+                    stop.pointee = true
+                }
+            }
+            guard let range = foundRange else { return }
+
+            let maxWidth = max(120, (textView.textContainer?.containerSize.width ?? 600) - 8)
+            let size = image.size
+            let scaledSize: NSSize
+            if size.width > maxWidth, size.width > 0 {
+                let scale = maxWidth / size.width
+                scaledSize = NSSize(width: size.width * scale, height: size.height * scale)
+            } else {
+                scaledSize = size
+            }
+
+            let attachment = NSTextAttachment()
+            let cell = NSTextAttachmentCell(imageCell: image)
+            attachment.attachmentCell = cell
+            attachment.bounds = NSRect(origin: .zero, size: scaledSize)
+            let imageAttr = NSMutableAttributedString(attachment: attachment)
+            imageAttr.addAttribute(.toolTip, value: alt, range: NSRange(location: 0, length: imageAttr.length))
+            imageAttr.addAttribute(.fastpadImageToken, value: token, range: NSRange(location: 0, length: imageAttr.length))
+
+            let savedSelection = textView.selectedRange()
+            storage.beginEditing()
+            storage.replaceCharacters(in: range, with: imageAttr)
+            storage.endEditing()
+
+            if savedSelection.location != NSNotFound {
+                let len = storage.length
+                let loc = min(savedSelection.location, len)
+                let length = min(savedSelection.length, len - loc)
+                textView.setSelectedRange(NSRange(location: loc, length: length))
+            }
+        }
+    }
+}
+
+private final class PreviewTextView: NSTextView {
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+}
+
+private extension NSAttributedString.Key {
+    static let fastpadImageToken = NSAttributedString.Key("fastpadImageToken")
+}
+
+private enum MarkdownAttributedBuilder {
+    struct LocalImageRequest {
+        let alt: String
+        let path: String
+        let directory: URL?
+        let token: String
+    }
+
+    struct Result {
+        let attributedString: NSAttributedString
+        let codeBlocks: [Int: String]
+        let remoteImages: [Int: MarkdownTextView.Coordinator.RemoteImageTarget]
+        let localImages: [LocalImageRequest]
+    }
+
+    static func build(
+        blocks: [MarkdownBlock],
+        baseFontSize: CGFloat,
+        directory: URL?
+    ) -> Result {
+        let output = NSMutableAttributedString()
+        var codeBlocks: [Int: String] = [:]
+        var remoteImages: [Int: MarkdownTextView.Coordinator.RemoteImageTarget] = [:]
+        var localImages: [LocalImageRequest] = []
+        var imageCounter = 0
+
+        if blocks.isEmpty {
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: italicFont(size: baseFontSize + 1),
+                .foregroundColor: NSColor.secondaryLabelColor
+            ]
+            return Result(
+                attributedString: NSAttributedString(string: L10n.tr("Empty document", "Пустой документ"), attributes: attrs),
+                codeBlocks: [:],
+                remoteImages: [:],
+                localImages: []
+            )
+        }
+
+        for (index, block) in blocks.enumerated() {
+            let isLast = index == blocks.count - 1
+            let spacingAfter: CGFloat = isLast ? 0 : 12
+
+            switch block.kind {
+            case .heading(let level, let text):
+                let size = headingSize(for: level, baseFontSize: baseFontSize)
+                let font = NSFont.systemFont(ofSize: size, weight: .semibold)
+                let content = inlineAttributed(text, baseFont: font, color: .labelColor)
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.paragraphSpacingBefore = level == 1 ? 6 : 2
+                paragraph.paragraphSpacing = spacingAfter
+                if level <= 2 {
+                    let table = NSTextTable()
+                    table.numberOfColumns = 1
+                    table.setContentWidth(100, type: .percentageValueType)
+                    let cell = NSTextTableBlock(table: table, startingRow: 0, rowSpan: 1, startingColumn: 0, columnSpan: 1)
+                    cell.setWidth(0, type: .absoluteValueType, for: .border)
+                    cell.setWidth(0.5, type: .absoluteValueType, for: .border, edge: .maxY)
+                    cell.setBorderColor(NSColor.separatorColor.withAlphaComponent(0.6), for: .maxY)
+                    cell.setWidth(4, type: .absoluteValueType, for: .padding, edge: .maxY)
+                    cell.setWidth(spacingAfter, type: .absoluteValueType, for: .margin, edge: .maxY)
+                    cell.setWidth(level == 1 ? 6 : 2, type: .absoluteValueType, for: .margin, edge: .minY)
+                    paragraph.textBlocks = [cell]
+                    paragraph.paragraphSpacingBefore = 0
+                    paragraph.paragraphSpacing = 0
+                }
+                content.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: content.length))
+                content.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: paragraph, .font: font]))
+                output.append(content)
+
+            case .paragraph(let text):
+                let font = NSFont.systemFont(ofSize: baseFontSize + 1)
+                let content = inlineAttributed(text, baseFont: font, color: .labelColor)
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.lineSpacing = 4
+                paragraph.paragraphSpacing = spacingAfter
+                content.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: content.length))
+                content.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: paragraph, .font: font]))
+                output.append(content)
+
+            case .codeBlock(let language, let code):
+                let codeIndex = block.id
+                codeBlocks[codeIndex] = code
+
+                let table = NSTextTable()
+                table.numberOfColumns = 1
+                table.collapsesBorders = true
+                table.setContentWidth(100, type: .percentageValueType)
+
+                let borderColor = NSColor.labelColor.withAlphaComponent(0.12)
+
+                // Header row
+                let headerBlock = NSTextTableBlock(table: table, startingRow: 0, rowSpan: 1, startingColumn: 0, columnSpan: 1)
+                headerBlock.backgroundColor = NSColor.labelColor.withAlphaComponent(0.05)
+                headerBlock.setWidth(1, type: .absoluteValueType, for: .border)
+                headerBlock.setBorderColor(borderColor)
+                headerBlock.setWidth(10, type: .absoluteValueType, for: .padding, edge: .minX)
+                headerBlock.setWidth(10, type: .absoluteValueType, for: .padding, edge: .maxX)
+                headerBlock.setWidth(6, type: .absoluteValueType, for: .padding, edge: .minY)
+                headerBlock.setWidth(6, type: .absoluteValueType, for: .padding, edge: .maxY)
+
+                let headerPara = NSMutableParagraphStyle()
+                headerPara.textBlocks = [headerBlock]
+                let rightTab = NSTextTab(textAlignment: .right, location: 10000, options: [:])
+                headerPara.tabStops = [rightTab]
+
+                let langLabel = language.isEmpty ? L10n.tr("code", "код") : language
+                let captionFont = NSFont.monospacedSystemFont(ofSize: max(10, baseFontSize - 2), weight: .regular)
+                let header = NSMutableAttributedString(
+                    string: langLabel + "\t",
+                    attributes: [
+                        .font: captionFont,
+                        .foregroundColor: NSColor.secondaryLabelColor,
+                        .paragraphStyle: headerPara
+                    ]
+                )
+                if let copyURL = URL(string: "fastpad-copy://\(codeIndex)") {
+                    if let icon = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: L10n.tr("Copy code", "Копировать код")) {
+                        let tinted = icon.copy() as? NSImage ?? icon
+                        tinted.size = NSSize(width: 12, height: 12)
+                        let attachment = NSTextAttachment()
+                        attachment.image = tinted
+                        attachment.bounds = NSRect(x: 0, y: -2, width: 12, height: 12)
+                        let copyAttr = NSMutableAttributedString(attachment: attachment)
+                        copyAttr.addAttributes([
+                            .link: copyURL,
+                            .toolTip: L10n.tr("Copy code", "Копировать код"),
+                            .paragraphStyle: headerPara
+                        ], range: NSRange(location: 0, length: copyAttr.length))
+                        header.append(copyAttr)
+                    } else {
+                        header.append(NSAttributedString(string: L10n.tr("Copy", "Копировать"), attributes: [
+                            .font: captionFont,
+                            .link: copyURL,
+                            .paragraphStyle: headerPara
+                        ]))
+                    }
+                }
+                header.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: headerPara, .font: captionFont]))
+                output.append(header)
+
+                // Body row
+                let bodyBlock = NSTextTableBlock(table: table, startingRow: 1, rowSpan: 1, startingColumn: 0, columnSpan: 1)
+                bodyBlock.backgroundColor = NSColor.labelColor.withAlphaComponent(0.03)
+                bodyBlock.setWidth(1, type: .absoluteValueType, for: .border)
+                bodyBlock.setBorderColor(borderColor)
+                bodyBlock.setWidth(10, type: .absoluteValueType, for: .padding, edge: .minX)
+                bodyBlock.setWidth(10, type: .absoluteValueType, for: .padding, edge: .maxX)
+                bodyBlock.setWidth(10, type: .absoluteValueType, for: .padding, edge: .minY)
+                bodyBlock.setWidth(10, type: .absoluteValueType, for: .padding, edge: .maxY)
+                bodyBlock.setWidth(spacingAfter, type: .absoluteValueType, for: .margin, edge: .maxY)
+
+                let bodyPara = NSMutableParagraphStyle()
+                bodyPara.textBlocks = [bodyBlock]
+                bodyPara.lineSpacing = 2
+                let codeFont = NSFont.monospacedSystemFont(ofSize: max(11, baseFontSize - 1), weight: .regular)
+                let codeAttr = NSAttributedString(
+                    string: code + "\n",
+                    attributes: [
+                        .font: codeFont,
+                        .foregroundColor: NSColor.labelColor,
+                        .paragraphStyle: bodyPara
+                    ]
+                )
+                output.append(codeAttr)
+
+            case .task(let checked, let text):
+                let font = NSFont.systemFont(ofSize: baseFontSize + 1)
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.headIndent = 22
+                paragraph.firstLineHeadIndent = 0
+                paragraph.tabStops = [NSTextTab(textAlignment: .left, location: 22, options: [:])]
+                paragraph.paragraphSpacing = spacingAfter
+
+                let line = NSMutableAttributedString()
+                let symbolName = checked ? "checkmark.square.fill" : "square"
+                let label = checked ? L10n.tr("Completed", "Выполнено") : L10n.tr("Pending", "Не выполнено")
+                if let icon = NSImage(systemSymbolName: symbolName, accessibilityDescription: label) {
+                    let attachment = NSTextAttachment()
+                    attachment.image = icon
+                    attachment.bounds = NSRect(x: 0, y: -2, width: font.pointSize, height: font.pointSize)
+                    line.append(NSAttributedString(attachment: attachment))
+                    line.append(NSAttributedString(string: "\t", attributes: [.font: font]))
+                } else {
+                    line.append(NSAttributedString(string: (checked ? "☑" : "☐") + "\t", attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]))
+                }
+                line.append(inlineAttributed(text, baseFont: font, color: .labelColor))
+                line.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: line.length))
+                line.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: paragraph, .font: font]))
+                output.append(line)
+
+            case .table(let rows):
+                guard let firstRow = rows.first, !firstRow.isEmpty else { continue }
+                let colCount = firstRow.count
+                let table = NSTextTable()
+                table.numberOfColumns = colCount
+                table.collapsesBorders = true
+                table.setContentWidth(100, type: .percentageValueType)
+                let borderColor = NSColor.separatorColor.withAlphaComponent(0.35)
+
+                for rowIdx in rows.indices {
+                    let isHeader = rowIdx == 0
+                    let font = NSFont.systemFont(ofSize: baseFontSize, weight: isHeader ? .semibold : .regular)
+                    let bgColor: NSColor = isHeader
+                        ? NSColor.labelColor.withAlphaComponent(0.09)
+                        : (rowIdx % 2 == 0 ? NSColor.labelColor.withAlphaComponent(0.04) : .clear)
+
+                    for colIdx in 0..<colCount {
+                        let cellText = colIdx < rows[rowIdx].count ? rows[rowIdx][colIdx] : ""
+                        let cell = NSTextTableBlock(table: table, startingRow: rowIdx, rowSpan: 1, startingColumn: colIdx, columnSpan: 1)
+                        cell.backgroundColor = bgColor
+                        cell.setWidth(0.5, type: .absoluteValueType, for: .border)
+                        cell.setBorderColor(borderColor)
+                        cell.setWidth(6, type: .absoluteValueType, for: .padding)
+                        if rowIdx == rows.count - 1 {
+                            cell.setWidth(spacingAfter, type: .absoluteValueType, for: .margin, edge: .maxY)
+                        }
+
+                        let para = NSMutableParagraphStyle()
+                        para.textBlocks = [cell]
+                        let cellAttr = inlineAttributed(cellText, baseFont: font, color: .labelColor)
+                        cellAttr.addAttribute(.paragraphStyle, value: para, range: NSRange(location: 0, length: cellAttr.length))
+                        cellAttr.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: para, .font: font]))
+                        output.append(cellAttr)
+                    }
+                }
+
+            case .image(let alt, let path):
+                let font = NSFont.systemFont(ofSize: baseFontSize)
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.paragraphSpacing = spacingAfter
+                let token = "img-\(imageCounter)"
+                imageCounter += 1
+
+                if let url = URL(string: path), ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
+                    let host = url.host ?? ""
+                    let title = alt.isEmpty
+                        ? L10n.tr("Load image from \(host)", "Загрузить картинку с \(host)")
+                        : L10n.tr("Load image from \(host) · \(alt)", "Загрузить картинку с \(host) · \(alt)")
+                    let idx = imageCounter
+                    remoteImages[idx] = MarkdownTextView.Coordinator.RemoteImageTarget(url: url, alt: alt, token: token)
+                    let attr = NSMutableAttributedString(string: title, attributes: [
+                        .font: font,
+                        .link: URL(string: "fastpad-load-image://\(idx)")!,
+                        .paragraphStyle: paragraph,
+                        .fastpadImageToken: token
+                    ])
+                    attr.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: paragraph, .font: font]))
+                    output.append(attr)
+                } else {
+                    localImages.append(LocalImageRequest(alt: alt, path: path, directory: directory, token: token))
+                    let fallback = alt.isEmpty ? L10n.tr("Image unavailable", "Картинка недоступна") : alt
+                    let attr = NSMutableAttributedString(string: fallback, attributes: [
+                        .font: font,
+                        .foregroundColor: NSColor.secondaryLabelColor,
+                        .paragraphStyle: paragraph,
+                        .fastpadImageToken: token
+                    ])
+                    attr.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: paragraph, .font: font]))
+                    output.append(attr)
+                }
+
+            case .bulletItem(let text):
+                let font = NSFont.systemFont(ofSize: baseFontSize + 1)
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.firstLineHeadIndent = 8
+                paragraph.headIndent = 22
+                paragraph.tabStops = [NSTextTab(textAlignment: .left, location: 22, options: [:])]
+                paragraph.paragraphSpacing = spacingAfter
+
+                let line = NSMutableAttributedString(
+                    string: "•\t",
+                    attributes: [
+                        .font: NSFont.systemFont(ofSize: baseFontSize + 1, weight: .bold),
+                        .foregroundColor: NSColor.secondaryLabelColor
+                    ]
+                )
+                line.append(inlineAttributed(text, baseFont: font, color: .labelColor))
+                line.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: line.length))
+                line.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: paragraph, .font: font]))
+                output.append(line)
+
+            case .numberedItem(let number, let text):
+                let font = NSFont.systemFont(ofSize: baseFontSize + 1)
+                let marker = "\(number)."
+                let indent = max(28, CGFloat(marker.count) * (baseFontSize * 0.65) + 16)
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.firstLineHeadIndent = 8
+                paragraph.headIndent = indent
+                paragraph.tabStops = [NSTextTab(textAlignment: .left, location: indent, options: [:])]
+                paragraph.paragraphSpacing = spacingAfter
+
+                let line = NSMutableAttributedString(
+                    string: "\(marker)\t",
+                    attributes: [
+                        .font: NSFont.monospacedDigitSystemFont(ofSize: baseFontSize + 1, weight: .regular),
+                        .foregroundColor: NSColor.secondaryLabelColor
+                    ]
+                )
+                line.append(inlineAttributed(text, baseFont: font, color: .labelColor))
+                line.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: line.length))
+                line.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: paragraph, .font: font]))
+                output.append(line)
+
+            case .blockquote(let text):
+                let font = NSFont.systemFont(ofSize: baseFontSize + 1)
+                let table = NSTextTable()
+                table.numberOfColumns = 1
+                table.setContentWidth(100, type: .percentageValueType)
+                let cell = NSTextTableBlock(table: table, startingRow: 0, rowSpan: 1, startingColumn: 0, columnSpan: 1)
+                cell.setWidth(0, type: .absoluteValueType, for: .border)
+                cell.setWidth(3, type: .absoluteValueType, for: .border, edge: .minX)
+                cell.setBorderColor(NSColor.controlAccentColor.withAlphaComponent(0.6), for: .minX)
+                cell.setWidth(10, type: .absoluteValueType, for: .padding, edge: .minX)
+                cell.setWidth(2, type: .absoluteValueType, for: .padding, edge: .minY)
+                cell.setWidth(2, type: .absoluteValueType, for: .padding, edge: .maxY)
+                cell.setWidth(spacingAfter, type: .absoluteValueType, for: .margin, edge: .maxY)
+
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.textBlocks = [cell]
+                paragraph.lineSpacing = 3
+                let content = inlineAttributed(text, baseFont: font, color: .secondaryLabelColor)
+                content.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: content.length))
+                content.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: paragraph, .font: font]))
+                output.append(content)
+
+            case .divider:
+                let table = NSTextTable()
+                table.numberOfColumns = 1
+                table.setContentWidth(100, type: .percentageValueType)
+                let cell = NSTextTableBlock(table: table, startingRow: 0, rowSpan: 1, startingColumn: 0, columnSpan: 1)
+                cell.setWidth(0, type: .absoluteValueType, for: .border)
+                cell.setWidth(0.5, type: .absoluteValueType, for: .border, edge: .minY)
+                cell.setBorderColor(NSColor.separatorColor.withAlphaComponent(0.6), for: .minY)
+                cell.setWidth(4, type: .absoluteValueType, for: .margin, edge: .minY)
+                cell.setWidth(spacingAfter, type: .absoluteValueType, for: .margin, edge: .maxY)
+
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.textBlocks = [cell]
+                let rule = NSAttributedString(string: "\n", attributes: [
+                    .font: NSFont.systemFont(ofSize: 4),
+                    .paragraphStyle: paragraph
+                ])
+                output.append(rule)
+            }
+        }
+
+        return Result(
+            attributedString: output,
+            codeBlocks: codeBlocks,
+            remoteImages: remoteImages,
+            localImages: localImages
+        )
+    }
+
+    private static func inlineAttributed(_ raw: String, baseFont: NSFont, color: NSColor) -> NSMutableAttributedString {
         let options = AttributedString.MarkdownParsingOptions(
             interpretedSyntax: .inlineOnlyPreservingWhitespace
         )
-        if let attributed = try? AttributedString(markdown: raw, options: options) {
-            return Text(attributed)
+        guard let attributed = try? AttributedString(markdown: raw, options: options) else {
+            return NSMutableAttributedString(string: raw, attributes: [.font: baseFont, .foregroundColor: color])
         }
-        return Text(raw)
+
+        let result = NSMutableAttributedString()
+        let fontManager = NSFontManager.shared
+
+        for run in attributed.runs {
+            let text = String(attributed[run.range].characters)
+            var font = baseFont
+            var attrs: [NSAttributedString.Key: Any] = [.foregroundColor: color]
+
+            if let intent = run.inlinePresentationIntent {
+                if intent.contains(.code) {
+                    font = NSFont.monospacedSystemFont(ofSize: max(11, baseFont.pointSize - 1), weight: .regular)
+                    attrs[.backgroundColor] = NSColor.labelColor.withAlphaComponent(0.06)
+                } else {
+                    if intent.contains(.stronglyEmphasized) {
+                        font = fontManager.convert(font, toHaveTrait: .boldFontMask)
+                    }
+                    if intent.contains(.emphasized) {
+                        font = fontManager.convert(font, toHaveTrait: .italicFontMask)
+                    }
+                }
+                if intent.contains(.strikethrough) {
+                    attrs[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+                }
+            }
+
+            if let link = run.link {
+                attrs[.link] = link
+            }
+            attrs[.font] = font
+            result.append(NSAttributedString(string: text, attributes: attrs))
+        }
+        return result
     }
 
-    private func headingSize(for level: Int) -> CGFloat {
+    private static func italicFont(size: CGFloat) -> NSFont {
+        NSFontManager.shared.convert(NSFont.systemFont(ofSize: size), toHaveTrait: .italicFontMask)
+    }
+
+    private static func headingSize(for level: Int, baseFontSize: CGFloat) -> CGFloat {
         switch level {
         case 1: return baseFontSize + 12
         case 2: return baseFontSize + 8
@@ -355,52 +822,5 @@ enum MarkdownBlockParser {
         let rest = line.dropFirst(hashes.count)
         guard rest.first == " " else { return nil }
         return (hashes.count, String(rest.dropFirst()).trimmingCharacters(in: .whitespaces))
-    }
-}
-
-private struct MarkdownImage: View {
-    let alt: String
-    let path: String
-    let directory: URL?
-    @State private var loadRemote = false
-    @State private var local: NSImage?
-
-    private var fallback: some View {
-        Label(alt.isEmpty ? L10n.tr("Image unavailable", "Картинка недоступна") : alt, systemImage: "photo")
-            .foregroundStyle(.secondary)
-    }
-
-    var body: some View {
-        if let url = URL(string: path), ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
-            if loadRemote {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFit().accessibilityLabel(alt)
-                    } else if phase.error != nil {
-                        fallback
-                    } else {
-                        ProgressView()
-                    }
-                }
-            } else {
-                let host = url.host ?? ""
-                Button(alt.isEmpty
-                    ? L10n.tr("Load image from \(host)", "Загрузить картинку с \(host)")
-                    : L10n.tr("Load image from \(host) · \(alt)", "Загрузить картинку с \(host) · \(alt)")
-                ) { loadRemote = true }
-            }
-        } else if let local {
-            Image(nsImage: local).resizable().scaledToFit().accessibilityLabel(alt)
-        } else {
-            fallback.task {
-                guard let directory, !path.contains("://") else { return }
-                let url = URL(fileURLWithPath: path.removingPercentEncoding ?? path, relativeTo: directory)
-                let data = await Task.detached { () -> Data? in
-                    guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
-                    return try? Data(contentsOf: url, options: .mappedIfSafe)
-                }.value
-                local = data.flatMap { NSImage(data: $0) }
-            }
-        }
     }
 }

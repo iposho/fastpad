@@ -116,6 +116,10 @@ All UI strings go through `L10n.tr("English", "Русский")`; by default the
 
 `Resources/Info.plist` declares the document types (rank Alternate, so FastPad does not take over default apps). `AppDelegate.application(_:open:)` receives files from Open With, double click and Dock drops, and passes them to `SessionManager.openFiles`.
 
+The Open panel shows hidden files and does not filter by content type, so dotfiles (`.env`, `.gitignore`) and files without extensions can be selected. `TextFile.read` still checks the contents before opening; unknown extensions use plain text. The `dotfiles` and `dotfilesRestored` scenarios cover opening, saving and session recovery.
+
+`Services/FileAssociations.swift` backs the **Default app** section in Settings > Formats for the main types (`.txt`, `.md`, `.json`, `.yaml`, `.csv`, `.log`) using `NSWorkspace.setDefaultApplication(at:toOpen:)`.
+
 ## Help
 
 The help text lives in `docs/help.en.md` and `docs/help.ru.md`; keep their sections in step. The build copies both into the app, and the help window renders them with the Markdown preview.
