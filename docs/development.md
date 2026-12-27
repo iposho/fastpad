@@ -121,3 +121,7 @@ All UI strings go through `L10n.tr("English", "Русский")`; by default the
 The help text lives in `docs/help.en.md` and `docs/help.ru.md`; keep their sections in step. The build copies both into the app, and the help window renders them with the Markdown preview.
 
 To add a language, add `docs/help.<code>.md` and a case in `HelpLanguage`.
+
+## Landing page
+
+Run `python3 scripts/build-site.py build/website` from the repository root with a fresh output directory, then `python3 -m http.server 8740 --bind 127.0.0.1 --directory build/website`. The build copies the linked demo assets, generates static English and Russian entry points, adds social metadata and writes the sitemap. The root page follows browser preferences. Explicit language paths take precedence. Keep translations in plain-text elements with a `data-en` attribute. CI builds the site before testing the editor.
