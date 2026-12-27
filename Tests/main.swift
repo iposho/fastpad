@@ -341,6 +341,48 @@ MainActor.assumeIsolated {
         pump(0.1)
         check(lv.totalLineCount == 4 && lv.lineIndex(for: 9) == 3 && lineTab.content == "one\ntwo\n\nthree", "номера строк: индекс обновляется после правки")
 
+    case "dotfiles":
+        m.autoSaveMode = .off
+        let samples = [(".env", "FASTPAD_TEST_VALUE=sample\n"), (".gitignore", "build/\n"), (".env.local", "MODE=local\n"), ("Dockerfile", "FROM scratch\n")]
+        let urls = samples.map { work.appendingPathComponent($0.0) }
+        for ((_, content), url) in zip(samples, urls) {
+            try! content.write(to: url, atomically: true, encoding: .utf8)
+        }
+        m.openFiles(urls: urls)
+        for ((name, content), url) in zip(samples, urls) {
+            guard let tab = m.tabs.first(where: { $0.fileURL == url }) else {
+                check(false, "файл открыт: \(name)")
+                continue
+            }
+            check(tab.title == name && tab.content == content && tab.format == .plainText && !tab.isDirty,
+                  "файл открыт как текст: \(name)")
+            type(tab, content + "# test edit\n")
+            check(m.save(tab) && tab.fileURL == url && (try! String(contentsOf: url, encoding: .utf8)) == tab.content,
+                  "изменения сохранены без переименования: \(name)")
+        }
+        let binary = work.appendingPathComponent(".binary")
+        try! Data([0, 1, 2, 0]).write(to: binary)
+        var refused = false
+        m.reportUnreadable = { refused = $0 == binary }
+        m.openFiles(urls: [binary])
+        check(refused && !m.tabs.contains { $0.fileURL == binary }, "скрытый бинарный файл не открывается как текст")
+        if let tab = m.tabs.first(where: { $0.fileURL == urls[0] }) {
+            type(tab, "FASTPAD_TEST_VALUE=unsaved\n")
+        }
+        check(m.saveAllImmediately(), "сессия со скрытыми файлами сохранена")
+    case "dotfilesRestored":
+        let url = work.appendingPathComponent(".env")
+        let tab = m.tabs.first { $0.fileURL == url }
+        check(tab?.title == ".env" && tab?.content == "FASTPAD_TEST_VALUE=unsaved\n" && tab?.isDirty == true,
+              "несохранённая правка в скрытом файле переживает перезапуск")
+        check(m.tabs.contains { $0.fileURL == work.appendingPathComponent(".gitignore") && $0.content == "build/\n# test edit\n" },
+              "вкладка .gitignore восстанавливается")
+        Log.flush()
+        let logs = ((try? FileManager.default.contentsOfDirectory(at: Log.directory, includingPropertiesForKeys: nil)) ?? [])
+            .map { (try? String(contentsOf: $0, encoding: .utf8)) ?? "" }.joined()
+        check(!logs.contains(".env") && !logs.contains(".gitignore") && !logs.contains("FASTPAD_TEST_VALUE"),
+              "имена и содержимое скрытых файлов не попадают в лог")
+
     default:
         let yaml = """
         items:

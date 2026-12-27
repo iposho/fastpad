@@ -834,7 +834,9 @@ final class SessionManager: ObservableObject {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
-        panel.allowedContentTypes = [.plainText, .json, .yaml, .commaSeparatedText, .log, .data]
+        panel.showsHiddenFiles = true
+        // TextFile.read validates the actual content, including extensionless files.
+        panel.allowedContentTypes = []
 
         if panel.runModal() == .OK {
             openFiles(urls: panel.urls)

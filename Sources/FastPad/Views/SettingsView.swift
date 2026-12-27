@@ -187,6 +187,7 @@ struct SettingsView: View {
                         Text(mode.displayName).tag(mode)
                     }
                 }
+                FileAssociationsSection()
             }
             .tabItem { Label(L10n.tr("Formats", "Форматы"), systemImage: "doc.text") }
         }
@@ -212,6 +213,119 @@ struct SettingsView: View {
             loginError = error.localizedDescription
         }
         opensAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}
+
+private struct FileAssociationsSection: View {
+    private struct RowState {
+        let isDefault: Bool
+        let appName: String?
+    }
+
+    @State private var states: [String: RowState] = [:]
+    @State private var errorMessage: String?
+
+    private let items = FileAssociationType.main
+    private var canSetDefaults: Bool { FileAssociations.isAppBundle }
+    private var allDefault: Bool {
+        !items.isEmpty && items.allSatisfy { states[$0.id]?.isDefault == true }
+    }
+
+    var body: some View {
+        Section(L10n.tr("Default app", "Приложение по умолчанию")) {
+            ForEach(items) { item in
+                let state = states[item.id]
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(item.displayName)
+                            Text(item.ext)
+                                .font(.system(.caption, design: .monospaced))
+                                .foregroundColor(.secondary)
+                        }
+                        Text(currentAppLabel(state))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    if state?.isDefault == true {
+                        Label(L10n.tr("Default", "По умолчанию"), systemImage: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundColor(.accentColor)
+                    } else {
+                        Button(L10n.tr("Set as Default", "Назначить")) {
+                            assign(item)
+                        }
+                        .controlSize(.small)
+                        .disabled(!canSetDefaults)
+                    }
+                }
+            }
+
+            HStack {
+                Button(L10n.tr("Set All as Default", "Назначить для всех")) {
+                    assignAll()
+                }
+                .disabled(!canSetDefaults || allDefault)
+                Spacer()
+            }
+
+            if !canSetDefaults {
+                Text(L10n.tr("Available when running from FastPad.app.", "Доступно при запуске из FastPad.app."))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            } else {
+                Text(L10n.tr("Changes macOS default apps for these file types. You can change them back in Finder.", "Меняет приложение по умолчанию в macOS для этих типов файлов. Вернуть можно через Finder."))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundColor(.red)
+            }
+        }
+        .onAppear(perform: refresh)
+    }
+
+    private func currentAppLabel(_ state: RowState?) -> String {
+        guard let name = state?.appName, !name.isEmpty else {
+            return L10n.tr("Not set", "Не задано")
+        }
+        return L10n.tr("Currently: \(name)", "Сейчас: \(name)")
+    }
+
+    private func refresh() {
+        var next: [String: RowState] = [:]
+        for item in items {
+            next[item.id] = RowState(
+                isDefault: FileAssociations.isDefault(for: item.utType),
+                appName: FileAssociations.defaultAppName(for: item.utType)
+            )
+        }
+        states = next
+    }
+
+    private func assign(_ item: FileAssociationType) {
+        errorMessage = nil
+        FileAssociations.setDefault(for: item.utType) { error in
+            if let error {
+                errorMessage = error.localizedDescription
+            }
+            refresh()
+        }
+    }
+
+    private func assignAll() {
+        errorMessage = nil
+        let targets = items.filter { states[$0.id]?.isDefault != true }
+        FileAssociations.setDefault(for: targets) { errors in
+            if let first = errors.first {
+                errorMessage = first.localizedDescription
+            }
+            refresh()
+        }
     }
 }
 

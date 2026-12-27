@@ -51,6 +51,7 @@ A tab without unsaved edits updates itself. If there are edits, FastPad does not
 - Double-click a title to rename a draft.
 - Tabs > Compare Tabs… opens a side-by-side diff of any two open tabs, with a "Changes only" filter.
 - Drag a file from Finder onto the window or onto the Dock icon to open it. FastPad also appears under Open With in Finder.
+- ⌘O shows hidden files such as `.env` and `.gitignore`. Text files without a known extension open as plain text.
 
 ## Finding text and tabs
 
@@ -123,4 +124,4 @@ The theme applies to the entire window, including tabs and toolbar buttons. Syst
 
 Appearance controls theme, font and line height. Editor controls indentation, line numbers, word wrap and trimming of trailing whitespace. In YAML, Tab always inserts spaces at the selected width.
 
-Formats controls syntax highlighting (on by default) and how Markdown and CSV open. Choose Editor (default), Split or Preview. Restored tabs keep their last mode.
+Formats controls syntax highlighting (on by default) and how Markdown and CSV open. Choose Editor (default), Split or Preview. Restored tabs keep their last mode. It also lets you set FastPad as the default app for main file types (.txt, .md, .json, .yaml, .csv, .log).
