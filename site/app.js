@@ -112,19 +112,12 @@ copyBrew.onclick = async () => {
   clearStatus = setTimeout(() => { copyStatus.textContent = '' }, 2200)
 }
 
-// Localized pages have a parent base URL for shared assets.
-const firstLaunch = document.querySelector('.first-launch')
+// Keep direct #gatekeeper links working on localized pages.
 const gatekeeper = document.querySelector('#gatekeeper')
 function revealInstallationHelp() {
-  if (location.hash !== '#gatekeeper') return
+  if (location.hash !== '#gatekeeper' || !gatekeeper) return
   gatekeeper.open = true
   gatekeeper.scrollIntoView({block: 'start'})
 }
-firstLaunch.addEventListener('click', event => {
-  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-  event.preventDefault()
-  location.hash = 'gatekeeper'
-  revealInstallationHelp()
-})
 window.addEventListener('hashchange', revealInstallationHelp)
 revealInstallationHelp()
