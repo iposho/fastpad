@@ -60,6 +60,9 @@ final class SessionManager: ObservableObject {
     @Published var lineNumbers: Bool = true {
         didSet { scheduleSave() }
     }
+    @Published var showInvisibles: Bool = false {
+        didSet { scheduleSave() }
+    }
     @Published var trimTrailingWhitespaceOnSave: Bool = false {
         didSet { scheduleSave() }
     }
@@ -175,6 +178,7 @@ final class SessionManager: ObservableObject {
             recentFiles = manifest.recentFiles
             wordWrap = manifest.wordWrap
             lineNumbers = manifest.lineNumbers
+            showInvisibles = manifest.showInvisibles
             trimTrailingWhitespaceOnSave = manifest.trimTrailingWhitespaceOnSave
             showSaveStatus = manifest.showSaveStatus
         }
@@ -460,6 +464,7 @@ final class SessionManager: ObservableObject {
             recentFiles: recentFiles,
             wordWrap: wordWrap,
             lineNumbers: lineNumbers,
+            showInvisibles: showInvisibles,
             trimTrailingWhitespaceOnSave: trimTrailingWhitespaceOnSave,
             showSaveStatus: showSaveStatus
         )

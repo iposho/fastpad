@@ -49,6 +49,7 @@ A tab without unsaved edits updates itself. If there are edits, FastPad does not
 - ⌃Tab and ⌃⇧Tab move to the next and previous tab. ⌘1 to ⌘8 open the tab with that number, ⌘9 the last one.
 - With many tabs the strip scrolls; the arrow at its right end lists all tabs. Drag a tab to reorder.
 - Double-click a title to rename a draft.
+- Tabs > Compare Tabs… opens a side-by-side diff of any two open tabs, with a "Changes only" filter.
 - Drag a file from Finder onto the window or onto the Dock icon to open it. FastPad also appears under Open With in Finder.
 
 ## Finding text and tabs
@@ -65,7 +66,7 @@ If you see garbage instead of letters, pick another encoding in the status bar. 
 
 ## Editor
 
-Line numbers are shown in the left gutter and the current line is highlighted. The gutter widens as the file grows. Line numbers and word wrap can be switched in the View menu and in Settings, on the Editor tab.
+Line numbers are shown in the left gutter and the current line is highlighted. The gutter widens as the file grows. Line numbers, word wrap and invisible characters (spaces, tabs, line endings) can be switched in the View menu and in Settings, on the Editor tab.
 
 Line endings are shown in the status bar and can be switched between LF and CRLF there. Saving can trim trailing spaces and tabs when "Trim trailing whitespace on save" is enabled in Settings.
 

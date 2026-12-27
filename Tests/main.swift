@@ -444,6 +444,31 @@ MainActor.assumeIsolated {
         m.openFiles(urls: [binary])
         check(refused, "о нечитаемом файле сообщается")
 
+        check(!decodedOld.showInvisibles, "старый манифест держит невидимые символы выключенными")
+        check(!m.showInvisibles, "показ невидимых символов выключен по умолчанию")
+        m.showInvisibles = true
+        m.saveAllImmediately()
+        let savedManifest = try! JSONDecoder().decode(SessionManifest.self, from: Data(contentsOf: work.appendingPathComponent("s/manifest.json")))
+        check(savedManifest.showInvisibles, "настройка невидимых символов сохраняется в манифесте")
+        m.showInvisibles = false
+
+        let sameDiff = TextDiff.compare(left: "a\nb\nc", right: "a\nb\nc")
+        check(sameDiff.isIdentical && sameDiff.rows.count == 3, "diff одинаковых текстов")
+        let addDiff = TextDiff.compare(left: "a\nc", right: "a\nb\nc")
+        check(addDiff.addedCount == 1 && addDiff.removedCount == 0 && addDiff.changedCount == 0, "diff добавления строки")
+        let remDiff = TextDiff.compare(left: "a\nb\nc", right: "a\nc")
+        check(remDiff.removedCount == 1 && remDiff.addedCount == 0 && remDiff.changedCount == 0, "diff удаления строки")
+        let chgDiff = TextDiff.compare(left: "a\nb\nc", right: "a\nB\nc")
+        check(chgDiff.changedCount == 1 && chgDiff.addedCount == 0 && chgDiff.removedCount == 0, "diff изменения строки")
+        let crlfDiff = TextDiff.compare(left: "a\r\nb", right: "a\nb")
+        check(crlfDiff.addedCount == 0 && crlfDiff.removedCount == 0 && crlfDiff.changedCount == 0, "diff игнорирует CRLF vs LF")
+        let emptyDiff = TextDiff.compare(left: "", right: "one")
+        check(emptyDiff.addedCount == 1 && emptyDiff.removedCount == 0, "diff из пустого текста")
+        let longUnchanged = (1...20).map { "line \($0)" }.joined(separator: "\n")
+        let longChanged = (1...20).map { $0 == 10 ? "LINE 10" : "line \($0)" }.joined(separator: "\n")
+        let filtered = TextDiff.filterChangesOnly(TextDiff.compare(left: longUnchanged, right: longChanged).rows, context: 2)
+        check(filtered.count == 5, "фильтр 'только изменения' оставляет контекст")
+
         let outlines = HelpLanguage.allCases.map { language -> [String] in
             let text = (try? String(contentsOfFile: "docs/help.\(language.rawValue).md", encoding: .utf8)) ?? ""
             return text.components(separatedBy: "\n").filter { $0.hasPrefix("#") }.map { String($0.prefix { $0 == "#" }) }
