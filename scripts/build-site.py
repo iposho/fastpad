@@ -67,7 +67,6 @@ for path in ('', 'ru/', 'en/'):
     if path:
         html = html.replace('<html lang="ru" data-built>', f'<html data-built lang="{lang}" data-locale="{lang}">')
         html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../">')
-        html = html.replace('href="#gatekeeper"', f'href="{path}#gatekeeper"')
     if lang == 'en':
         # Translatable elements contain only text. Keep entities HTML-escaped.
         html = re.sub(r' data-en="([^"]*)"([^>]*)>[^<]*', r'\2>\1', html)
@@ -81,7 +80,7 @@ for path in ('', 'ru/', 'en/'):
     assert html.count('<summary') == 8
     for asset in re.findall(r'(?:src|srcset|href)="([^"]+)"', html):
         if not asset.startswith(('https:', '#')):
-            assert (DEST / asset.split('#')[0]).exists(), asset
+            assert (DEST / asset).exists(), asset
     (DEST / path / 'index.html').write_text(html, encoding='utf-8')
 
 (DEST / 'sitemap.xml').write_text(
